@@ -19,7 +19,7 @@ RUN mkdir -p /app/data /app/client/dist && \
 
 # Copy prebuilt artifacts (built in seconds via CI runners or local build)
 COPY bin/virtual-cinema-server /usr/local/bin/virtual-cinema-server
-COPY client/dist /app/client/dist
+COPY web/dist /app/client/dist
 
 RUN chmod +x /usr/local/bin/virtual-cinema-server
 

@@ -36,31 +36,38 @@ jobs:
         with:
           node-version: 22.x
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
-      - name: 📦 Install & Build Frontend
+      - name: 📦 Install & Build Web Shell
         env:
           BASE_URL: /fun/
         run: |
-          npm --prefix client ci
-          npm --prefix client run build
+          npm --prefix web install
+          npm --prefix web run build
 
       - name: 🦀 Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+          targets: wasm32-unknown-unknown
           components: rustfmt, clippy
 
       - name: ⚡ Cache Rust Cargo Dependencies & Target
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: server -> target
+          workspaces: . -> target
 
-      - name: 🔍 Cargo Verification & Release Compilation
+      - name: 🔧 Install wasm-bindgen-cli
+        run: cargo install wasm-bindgen-cli --locked
+
+      - name: 🔍 Cargo Verification, WASM Client & Server Build
         run: |
-          cargo fmt --manifest-path server/Cargo.toml -- --check
-          cargo test --manifest-path server/Cargo.toml
-          cargo build --release --manifest-path server/Cargo.toml
+          cargo fmt --all -- --check
+          cargo test --workspace
+          cargo build --profile wasm-release -p threater-client --target wasm32-unknown-unknown
+          mkdir -p web/dist/wasm
+          wasm-bindgen --out-dir web/dist/wasm --target web --no-typescript target/wasm32-unknown-unknown/wasm-release/threater_client.wasm
+          cargo build --release -p virtual-cinema-server
           mkdir -p bin
           cp target/release/virtual-cinema-server bin/
           strip bin/virtual-cinema-server
@@ -71,7 +78,7 @@ jobs:
           name: threater-build-artifacts
           path: |
             bin/virtual-cinema-server
-            client/dist
+            web/dist
           retention-days: 1
 
   deploy-production:
@@ -98,7 +105,7 @@ jobs:
       - name: 🔍 Inspect Downloaded Artifacts
         run: |
           ls -la bin/
-          ls -la client/dist/
+          ls -la web/dist/
 
       - name: 🔍 Verify Deployment Secrets
         run: |
@@ -164,9 +171,11 @@ jobs:
             --exclude='/data/backups' \
             --exclude='/.git' \
             --exclude='/.env' \
-            --exclude='/client/node_modules' \
-            --exclude='/client/src' \
-            --exclude='/server' \
+            --exclude='/web/node_modules' \
+            --exclude='/web/src' \
+            --exclude='/crates' \
+            --exclude='/services' \
+            --exclude='/client' \
             --exclude='/target' \
             ./ production:"$TARGET_DIR/"
 

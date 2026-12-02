@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Threater — Rust WebGPU Virtual Cinema</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+
+<body>
+  <canvas id="threater-canvas"></canvas>
+
+  <!-- Hidden Offscreen Video & Texture Bridge Buffer -->
+  <video id="cinema-video" playsinline crossorigin="anonymous" class="hidden-media"></video>
+  <canvas id="cinema-video-buffer" width="960" height="540" class="hidden-media"></canvas>
+
+  <!-- Floating HUD Dock (Bottom-Right) -->
+  <aside id="cinema-hud" class="hud-dock hidden">
+    <div class="hud-header">
+      <span class="badge">NEXUS · WEBGPU</span>
+      <span id="hud-room-name" class="room-pill">imax-auditorium</span>
+    </div>
+    <div class="hud-row">
+      <select id="showcase-select" class="hud-select">
+        <option value="">Select Demo Stream…</option>
+        <option value="https://vjs.zencdn.net/v/oceans.mp4">4K IMAX Oceans (MP4)</option>
+        <option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Big Buck Bunny (HLS)</option>
+      </select>
+      <button id="load-stream-btn" type="button" class="hud-btn primary">Play</button>
+    </div>
+    <div class="hud-row">
+      <input id="custom-url-input" type="url" placeholder="Paste MP4 / HLS .m3u8 URL…" class="hud-input" />
+      <button id="play-url-btn" type="button" class="hud-btn">Load</button>
+    </div>
+    <div class="hud-row">
+      <input id="local-file-input" type="file" accept="video/*" class="hidden-media" />
+      <button id="local-file-btn" type="button" class="hud-btn">Local File</button>
+      <button id="cast-tab-btn" type="button" class="hud-btn accent">Cast OTT Tab</button>
+      <button id="mute-btn" type="button" class="hud-btn">Mute</button>
+    </div>
+    <p id="media-status" class="hud-status">Click 3D viewport to look · WASD move · Space jump · E sit · L lights · F3 HUD</p>
+  </aside>
+
+  <!-- Nexus Central Auth & Room Entry Modal -->
+  <section id="join-screen" class="modal-backdrop">
+    <div class="join-card">
+      <p class="eyebrow">RUST + BEVY WEBGPU</p>
+      <h1>THREATER</h1>
+      <p class="subtitle">Solid manifold 3D IMAX auditorium with 120 Hz physics, uncapped WebGPU rendering, and Nexus Central Auth.</p>
+
+      <label class="field-label">
+        Auditorium Room
+        <input id="room-input" type="text" value="imax-auditorium" maxlength="48" />
+      </label>
+
+      <div id="nexus-user-pill" class="nexus-user-pill hidden"></div>
+
+      <div id="nexus-auth-box" class="nexus-auth-box">
+        <input id="nexus-identifier" type="text" placeholder="Nexus email or username" autocomplete="username" />
+        <input id="nexus-password" type="password" placeholder="Password (or leave blank for OTP)" autocomplete="current-password" />
+        <input id="nexus-otp-code" type="text" placeholder="6-digit OTP code" maxlength="6" class="hidden-media" />
+        <div class="auth-actions">
+          <button id="nexus-signin-btn" type="button" class="btn-nexus">Sign in with Nexus</button>
+          <button id="nexus-otp-btn" type="button" class="btn-secondary">Send OTP</button>
+        </div>
+        <p id="auth-status" class="auth-status"></p>
+      </div>
+
+      <button id="enter-multiplayer-btn" type="button" class="btn-primary hidden">Enter IMAX Auditorium</button>
+      <button id="enter-solo-btn" type="button" class="btn-secondary">Enter Solo Mode (Instant)</button>
+      <p id="wasm-progress" class="wasm-progress"></p>
+    </div>
+  </section>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>

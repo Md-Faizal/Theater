@@ -1,3 +1,14 @@
 [workspace]
-members = ["server"]
+members = [
+    "crates/threater-protocol",
+    "crates/threater-client",
+    "services/threater-server",
+]
 resolver = "2"
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
