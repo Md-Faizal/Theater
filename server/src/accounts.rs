@@ -105,6 +105,7 @@ pub fn router() -> axum::Router<AccountState> {
         )
         .route("/api/account/profile", put(update_profile))
         .route("/api/account/google-login", post(google_login))
+        .route("/api/account/nexus-login", post(nexus_login))
 }
 
 fn unix_time() -> i64 {
@@ -451,6 +452,249 @@ struct GoogleTokenInfo {
     aud: Option<String>,
 }
 
+#[derive(Deserialize)]
+pub struct NexusLoginRequest {
+    token: String,
+}
+
+#[derive(Deserialize)]
+struct NexusMeResponse {
+    success: bool,
+    user: Option<NexusUserInfo>,
+}
+
+#[derive(Deserialize)]
+struct NexusUserInfo {
+    id: String,
+    email: String,
+    username: Option<String>,
+    full_name: String,
+}
+
+async fn upsert_oauth_user(
+    pool: &SqlitePool,
+    provider: &str,
+    subject: &str,
+    display_name: &str,
+    avatar_color: &str,
+    preferred_username: Option<&str>,
+) -> Result<String, ApiError> {
+    let existing_identity = sqlx::query(
+        "SELECT user_id FROM auth_identities WHERE provider = ? AND provider_subject = ?",
+    )
+    .bind(provider)
+    .bind(subject)
+    .fetch_optional(pool)
+    .await
+    .map_err(ApiError::internal)?;
+
+    if let Some(row) = existing_identity {
+        return Ok(row.get::<String, _>("user_id"));
+    }
+
+    let now = unix_time();
+    let new_user_id = Uuid::new_v4().to_string();
+    let identity_id = Uuid::new_v4().to_string();
+
+    let validated_username = if let Some(raw) = preferred_username {
+        if let Ok((username, normalized)) = normalize_username(raw) {
+            let taken = sqlx::query("SELECT 1 FROM users WHERE normalized_username = ? LIMIT 1")
+                .bind(&normalized)
+                .fetch_optional(pool)
+                .await
+                .map_err(ApiError::internal)?
+                .is_some();
+            if taken {
+                None
+            } else {
+                Some((username, normalized))
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let mut tx = pool.begin().await.map_err(ApiError::internal)?;
+
+    match validated_username {
+        Some((username, normalized)) => {
+            sqlx::query(
+                "INSERT INTO users (id, username, normalized_username, display_name, avatar_color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&new_user_id)
+            .bind(&username)
+            .bind(&normalized)
+            .bind(display_name)
+            .bind(avatar_color)
+            .bind(now)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::internal)?;
+        }
+        None => {
+            sqlx::query(
+                "INSERT INTO users (id, display_name, avatar_color, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(&new_user_id)
+            .bind(display_name)
+            .bind(avatar_color)
+            .bind(now)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::internal)?;
+        }
+    }
+
+    sqlx::query(
+        "INSERT INTO auth_identities (id, user_id, provider, provider_subject, created_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(&identity_id)
+    .bind(&new_user_id)
+    .bind(provider)
+    .bind(subject)
+    .bind(now)
+    .execute(&mut *tx)
+    .await
+    .map_err(ApiError::internal)?;
+
+    tx.commit().await.map_err(ApiError::internal)?;
+    Ok(new_user_id)
+}
+
+async fn issue_oauth_session_response(
+    state: &AccountState,
+    user_id: String,
+) -> Result<Response, ApiError> {
+    let now = unix_time();
+    let token = Uuid::new_v4().to_string();
+    let session_id = Uuid::new_v4().to_string();
+    let expires_at = now + SESSION_TTL_SECONDS;
+
+    sqlx::query(
+        "INSERT INTO sessions (id, user_id, token_hash, auth_method, expires_at, created_at) VALUES (?, ?, ?, 'oauth', ?, ?)",
+    )
+    .bind(&session_id)
+    .bind(&user_id)
+    .bind(token_hash(&token))
+    .bind(expires_at)
+    .bind(now)
+    .execute(&state.pool)
+    .await
+    .map_err(ApiError::internal)?;
+
+    let session_user = SessionUser {
+        user_id,
+        development_session: false,
+    };
+
+    let profile = load_profile(&state.pool, session_user)
+        .await
+        .map_err(ApiError::internal)?;
+
+    let mut response = Json(profile).into_response();
+    let secure = if state.secure_cookies { "; Secure" } else { "" };
+    let cookie_val = format!(
+        "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SECONDS}{secure}"
+    );
+
+    if let Ok(header_val) = HeaderValue::from_str(&cookie_val) {
+        response
+            .headers_mut()
+            .insert(header::SET_COOKIE, header_val);
+    }
+
+    Ok(response)
+}
+
+async fn nexus_login(
+    State(state): State<AccountState>,
+    Json(payload): Json<NexusLoginRequest>,
+) -> Result<Response, ApiError> {
+    let raw_token = payload.token.trim();
+    if raw_token.is_empty() {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "Nexus auth token is required",
+        ));
+    }
+
+    let nexus_base = std::env::var("NEXUS_AUTH_URL")
+        .ok()
+        .map(|s| s.trim().trim_end_matches('/').to_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "https://faizal.uk".to_owned());
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|_| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to initialize HTTP client",
+            )
+        })?;
+
+    let res = client
+        .get(format!("{nexus_base}/api/auth/me"))
+        .bearer_auth(raw_token)
+        .send()
+        .await
+        .map_err(|e| {
+            tracing::error!(%e, "Failed to reach Nexus Central Auth");
+            ApiError::new(
+                StatusCode::BAD_GATEWAY,
+                "Nexus Central Auth service unreachable",
+            )
+        })?;
+
+    if !res.status().is_success() {
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "Invalid or expired Nexus session",
+        ));
+    }
+
+    let me: NexusMeResponse = res.json().await.map_err(|e| {
+        tracing::error!(%e, "Failed to parse Nexus /api/auth/me response");
+        ApiError::new(
+            StatusCode::BAD_GATEWAY,
+            "Invalid response from Nexus Central Auth",
+        )
+    })?;
+
+    let nexus_user = match me.user {
+        Some(u) if me.success && !u.id.trim().is_empty() => u,
+        _ => {
+            return Err(ApiError::new(
+                StatusCode::UNAUTHORIZED,
+                "Nexus Central Auth did not return a valid user",
+            ));
+        }
+    };
+
+    let display_name = if nexus_user.full_name.trim().is_empty() {
+        nexus_user.email.trim().to_owned()
+    } else {
+        nexus_user.full_name.trim().to_owned()
+    };
+
+    let user_id = upsert_oauth_user(
+        &state.pool,
+        "nexus",
+        nexus_user.id.trim(),
+        &display_name,
+        "#89ff00",
+        nexus_user.username.as_deref(),
+    )
+    .await?;
+
+    issue_oauth_session_response(&state, user_id).await
+}
+
 async fn google_login(
     State(state): State<AccountState>,
     Json(payload): Json<GoogleLoginRequest>,
@@ -521,91 +765,10 @@ async fn google_login(
             .unwrap_or_else(|| "Cinema Guest".to_string())
     });
 
-    let now = unix_time();
+    let user_id =
+        upsert_oauth_user(&state.pool, "google", &sub, &display_name, "#4285F4", None).await?;
 
-    // Check if identity exists
-    let existing_identity = sqlx::query(
-        "SELECT user_id FROM auth_identities WHERE provider = 'google' AND provider_subject = ?",
-    )
-    .bind(&sub)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(ApiError::internal)?;
-
-    let user_id = if let Some(row) = existing_identity {
-        row.get::<String, _>("user_id")
-    } else {
-        // Create new user and identity
-        let new_user_id = Uuid::new_v4().to_string();
-        let identity_id = Uuid::new_v4().to_string();
-
-        let mut tx = state.pool.begin().await.map_err(ApiError::internal)?;
-
-        sqlx::query(
-            "INSERT INTO users (id, display_name, avatar_color, created_at, updated_at) VALUES (?, ?, '#4285F4', ?, ?)"
-        )
-        .bind(&new_user_id)
-        .bind(&display_name)
-        .bind(now)
-        .bind(now)
-        .execute(&mut *tx)
-        .await
-        .map_err(ApiError::internal)?;
-
-        sqlx::query(
-            "INSERT INTO auth_identities (id, user_id, provider, provider_subject, created_at) VALUES (?, ?, 'google', ?, ?)"
-        )
-        .bind(&identity_id)
-        .bind(&new_user_id)
-        .bind(&sub)
-        .bind(now)
-        .execute(&mut *tx)
-        .await
-        .map_err(ApiError::internal)?;
-
-        tx.commit().await.map_err(ApiError::internal)?;
-        new_user_id
-    };
-
-    // Create a new session for this user
-    let token = Uuid::new_v4().to_string();
-    let session_id = Uuid::new_v4().to_string();
-    let expires_at = now + SESSION_TTL_SECONDS;
-
-    sqlx::query(
-        "INSERT INTO sessions (id, user_id, token_hash, auth_method, expires_at, created_at) VALUES (?, ?, ?, 'oauth', ?, ?)"
-    )
-    .bind(&session_id)
-    .bind(&user_id)
-    .bind(token_hash(&token))
-    .bind(expires_at)
-    .bind(now)
-    .execute(&state.pool)
-    .await
-    .map_err(ApiError::internal)?;
-
-    let session_user = SessionUser {
-        user_id,
-        development_session: false,
-    };
-
-    let profile = load_profile(&state.pool, session_user)
-        .await
-        .map_err(ApiError::internal)?;
-
-    let mut response = Json(profile).into_response();
-    let secure = if state.secure_cookies { "; Secure" } else { "" };
-    let cookie_val = format!(
-        "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SECONDS}{secure}"
-    );
-
-    if let Ok(header_val) = HeaderValue::from_str(&cookie_val) {
-        response
-            .headers_mut()
-            .insert(header::SET_COOKIE, header_val);
-    }
-
-    Ok(response)
+    issue_oauth_session_response(&state, user_id).await
 }
 
 pub fn cookie_secure_from_env() -> bool {

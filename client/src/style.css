@@ -166,6 +166,15 @@ input:focus { border-color: var(--accent); }
 .primary:disabled { opacity: .45; cursor: not-allowed; }
 .secondary { width: 100%; margin-top: 8px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(0,162,255,0.12); color: #00d0ff; padding: 10px; font-weight: 700; font-size: 12px; transition: all .15s; }
 .secondary:hover { background: rgba(0,162,255,0.25); color: #fff; }
+.nexus-auth-btn { width: 100%; margin-top: 8px; border: 1px solid rgba(137,255,0,0.45); border-radius: 8px; background: rgba(137,255,0,0.12); color: #89ff00; padding: 10px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all .15s; }
+.nexus-auth-btn:hover { background: rgba(137,255,0,0.22); color: #fff; }
+.nexus-auth-panel { margin-top: 8px; padding: 12px; border-radius: 10px; border: 1px solid rgba(137,255,0,0.25); background: rgba(10,14,24,0.9); display: flex; flex-direction: column; gap: 8px; }
+.nexus-auth-panel.hidden { display: none; }
+.nexus-auth-panel input { width: 100%; box-sizing: border-box; }
+.nexus-auth-actions { display: flex; gap: 8px; }
+.nexus-action-primary { flex: 1; border: 0; border-radius: 7px; background: #89ff00; color: #05080f; padding: 8px 10px; font-weight: 700; font-size: 12px; cursor: pointer; }
+.nexus-action-secondary { border: 1px solid rgba(255,255,255,0.18); border-radius: 7px; background: rgba(255,255,255,0.06); color: #d8deef; padding: 8px 10px; font-weight: 600; font-size: 12px; cursor: pointer; }
+.nexus-auth-status { margin: 0; font-size: 11px; color: #9aa4bf; min-height: 14px; }
 
 .fine-print { margin: 12px 0 0 !important; text-align: center; font-size: 10px !important; color: #767b90 !important; }
 .error { min-height: 14px; margin: 6px 0 0 !important; color: #ff6b6b !important; font-size: 11px !important; }

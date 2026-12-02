@@ -21,6 +21,7 @@ services:
       - THREATER_COOKIE_SECURE=${THREATER_COOKIE_SECURE:-true}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - NEXUS_AUTH_URL=${NEXUS_AUTH_URL:-https://faizal.uk}
       - RUST_LOG=${RUST_LOG:-info}
     volumes:
       - ${THREATER_DATA_PATH:-./data}:/app/data

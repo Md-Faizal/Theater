@@ -25,6 +25,15 @@ export class AccountFlow {
   private readonly usernameStatus = $("username-status");
   private readonly profileSubmit = $("profile-submit") as HTMLButtonElement;
   private readonly soloSubmit = document.getElementById("solo-submit") as HTMLButtonElement | null;
+  private readonly nexusAuthToggle = document.getElementById("nexus-auth-toggle") as HTMLButtonElement | null;
+  private readonly nexusAuthPanel = document.getElementById("nexus-auth-panel") as HTMLDivElement | null;
+  private readonly nexusIdentifier = document.getElementById("nexus-identifier") as HTMLInputElement | null;
+  private readonly nexusPassword = document.getElementById("nexus-password") as HTMLInputElement | null;
+  private readonly nexusOtpRow = document.getElementById("nexus-otp-row") as HTMLDivElement | null;
+  private readonly nexusOtpCode = document.getElementById("nexus-otp-code") as HTMLInputElement | null;
+  private readonly nexusLoginSubmit = document.getElementById("nexus-login-submit") as HTMLButtonElement | null;
+  private readonly nexusOtpSend = document.getElementById("nexus-otp-send") as HTMLButtonElement | null;
+  private readonly nexusAuthStatus = document.getElementById("nexus-auth-status") as HTMLParagraphElement | null;
   private readonly joinError = $("join-error");
   private profileUsernameAvailable = false;
   private usernameCheckTimer = 0;
@@ -52,26 +61,133 @@ export class AccountFlow {
       };
       this.options.onEnter(guestProfile, this.roomInput.value.trim() || "imax-auditorium");
     });
+
+    this.nexusAuthToggle?.addEventListener("click", () => {
+      this.nexusAuthPanel?.classList.toggle("hidden");
+      if (!this.nexusAuthPanel?.classList.contains("hidden")) {
+        this.nexusIdentifier?.focus();
+      }
+    });
+
+    this.nexusOtpSend?.addEventListener("click", () => {
+      void this.sendNexusOtp();
+    });
+
+    this.nexusLoginSubmit?.addEventListener("click", () => {
+      void this.submitNexusLogin();
+    });
+  }
+
+  private async exchangeNexusToken(token: string): Promise<AccountProfile | null> {
+    const res = await fetch(apiUrl("/api/account/nexus-login"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ token }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as AccountProfile;
+    return "user_id" in data ? data : null;
+  }
+
+  private applyAuthenticatedProfile(profile: AccountProfile) {
+    if (profile.profile_complete) {
+      this.joinScreen.classList.add("hidden");
+      this.options.onEnter(profile, this.roomInput.value.trim() || "imax-auditorium");
+      return;
+    }
+    this.nexusAuthPanel?.classList.add("hidden");
+    this.profileUsernameInput.value = "";
+    this.displayNameInput.value = profile.display_name === "Guest" ? "" : profile.display_name;
+    this.avatarColorInput.value = profile.avatar_color;
+    this.usernameStatus.textContent = "Choose a unique username for this room community.";
+    this.profileUsernameInput.focus();
+  }
+
+  private async sendNexusOtp() {
+    const email = this.nexusIdentifier?.value.trim() || "";
+    if (!email || !email.includes("@")) {
+      if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = "Enter your Nexus email address first.";
+      return;
+    }
+    if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = "Sending 6-digit OTP...";
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, allow_create: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = data.error || "Could not send OTP.";
+        return;
+      }
+      this.nexusOtpRow?.classList.remove("hidden");
+      this.nexusOtpCode?.focus();
+      if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = "OTP sent to your email. Enter the 6-digit code above.";
+    } catch {
+      if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = "Network error contacting Nexus Central Auth.";
+    }
+  }
+
+  private async submitNexusLogin() {
+    const identifier = this.nexusIdentifier?.value.trim() || "";
+    const password = this.nexusPassword?.value || "";
+    const otpCode = this.nexusOtpCode?.value.trim() || "";
+    if (!identifier) {
+      if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = "Enter your Nexus email or username.";
+      return;
+    }
+    if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = "Signing in with Nexus...";
+    try {
+      const useOtp = !this.nexusOtpRow?.classList.contains("hidden") && otpCode.length > 0;
+      const endpoint = useOtp ? "/api/auth/otp/verify" : "/api/auth/login";
+      const body = useOtp
+        ? { email: identifier, code: otpCode, device_name: "Threater Cinema" }
+        : { identifier, password, device_name: "Threater Cinema" };
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token) {
+        if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = data.error || "Nexus sign-in failed.";
+        return;
+      }
+      localStorage.setItem("nexus_auth_token", data.token);
+      if (data.user) localStorage.setItem("nexus_auth_user", JSON.stringify(data.user));
+      const profile = await this.exchangeNexusToken(data.token);
+      if (!profile) {
+        if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = "Signed into Nexus, but cinema session setup failed.";
+        return;
+      }
+      this.applyAuthenticatedProfile(profile);
+    } catch {
+      if (this.nexusAuthStatus) this.nexusAuthStatus.textContent = "Network error during Nexus sign-in.";
+    }
   }
 
   async initialize() {
     this.profileSubmit.disabled = true;
     try {
       const response = await fetch(apiUrl("/api/account/bootstrap"), { credentials: "same-origin" });
+      if (response.status === 401) {
+        const storedNexusToken = localStorage.getItem("nexus_auth_token");
+        if (storedNexusToken) {
+          const nexusProfile = await this.exchangeNexusToken(storedNexusToken);
+          if (nexusProfile) {
+            this.applyAuthenticatedProfile(nexusProfile);
+            this.initGoogleAuth(nexusProfile.google_client_id);
+            return;
+          }
+        }
+      }
       const result = (await response.json()) as AccountProfile | { error?: string };
       if (!response.ok || !("profile_complete" in result)) {
         throw new Error("error" in result && result.error ? result.error : "Could not load your profile.");
       }
-      if (result.profile_complete) {
-        this.joinScreen.classList.add("hidden");
-        this.options.onEnter(result, this.roomInput.value.trim() || "imax-auditorium");
-        return;
-      }
-      this.profileUsernameInput.value = "";
-      this.displayNameInput.value = result.display_name === "Guest" ? "" : result.display_name;
-      this.avatarColorInput.value = result.avatar_color;
-      this.usernameStatus.textContent = "Choose a unique username for this room community.";
-      this.profileUsernameInput.focus();
+      this.applyAuthenticatedProfile(result);
       this.initGoogleAuth(result.google_client_id);
     } catch (error) {
       this.joinError.textContent = error instanceof Error

@@ -47,6 +47,19 @@
           <input id="avatar-color" type="color" value="#00a2ff" />
         </label>
         <button id="profile-submit" type="submit" class="primary" disabled>Connect Multiplayer & Enter</button>
+        <button id="nexus-auth-toggle" type="button" class="nexus-auth-btn">Sign in with Nexus Account</button>
+        <div id="nexus-auth-panel" class="nexus-auth-panel hidden">
+          <input id="nexus-identifier" type="text" placeholder="Nexus email or username" autocomplete="username" />
+          <input id="nexus-password" type="password" placeholder="Password (or leave blank for 6-digit OTP)" autocomplete="current-password" />
+          <div id="nexus-otp-row" class="nexus-otp-row hidden">
+            <input id="nexus-otp-code" type="text" placeholder="6-digit OTP code" maxlength="6" inputmode="numeric" />
+          </div>
+          <div class="nexus-auth-actions">
+            <button id="nexus-login-submit" type="button" class="nexus-action-primary">Sign In</button>
+            <button id="nexus-otp-send" type="button" class="nexus-action-secondary">Send OTP</button>
+          </div>
+          <p id="nexus-auth-status" class="nexus-auth-status"></p>
+        </div>
         <div id="google-login-btn-container" style="display: flex; justify-content: center; margin: 8px 0;"></div>
         <button id="solo-submit" type="button" class="secondary">Enter IMAX (Solo Mode)</button>
         <p id="join-error" class="error" role="alert"></p>
