@@ -1,33 +1,60 @@
-# Binaries & Executables
-*.exe
-yt-dlp.exe
-server/yt-dlp.exe
+# ==============================================================================
+# Nexus & Industrial Standard .gitignore — Threater Virtual Cinema
+# ==============================================================================
 
-# Build Artifacts
-/target
-/node_modules
-/client/node_modules
-/client/dist
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+
+# Node.js / Vite / TypeScript
+node_modules/
+**/node_modules/
+/client/dist/
+dist/
+.vite/
 *.tsbuildinfo
-client/tsconfig.tsbuildinfo
-tsconfig.tsbuildinfo
 
-# Database & Persistent Data
-/threater.db
-/threater.db-shm
-/threater.db-wal
-/data/*.db
-/data/*.db-shm
-/data/*.db-wal
+# Local Binaries & Prebuilt CI Artifacts
+/bin/
+*.exe
+*.dll
+*.so
+*.dylib
+yt-dlp*
 
-# Logs & Environment
-*.log
-server_run.log
+# Databases & Persistent Runtime State
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/data/*
+!/data/.gitkeep
+
+# Environment & Secrets
 .env
-.env.local
-.DS_Store
+.env.*
+!.env.example
+*.pem
+*.key
 
-# IDE / Editor
-.idea
+# Blender & 3D Design Backups
+*.blend1
+*.blend2
+*.blend@
+
+# Logs, OS & Scratch
+*.log
+logs/
+scratch/
+tmp/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / Editors
+.idea/
 .vscode/*
 !.vscode/tasks.json
+!.vscode/extensions.json

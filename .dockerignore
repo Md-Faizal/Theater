@@ -1,38 +1,50 @@
-# Version control
-.git
-.gitignore
+# ==============================================================================
+# Docker Build Context Exclusions — Threater Virtual Cinema
+# ==============================================================================
 
-# Rust build artifacts
+# Version control & CI
+.git
+.github
+.gitignore
+.dockerignore
+
+# Documentation & Design Assets (not needed in runtime container)
+README.md
+assets/
+infra/
+docs/
+*.blend*
+
+# Rust build cache
 target/
 
-# Node.js dependencies and builds
+# Node.js dependencies & TypeScript caches
 node_modules/
-client/node_modules/
+**/node_modules/
+.vite/
 *.tsbuildinfo
-client/tsconfig.tsbuildinfo
-tsconfig.tsbuildinfo
 
-# Local databases and runtime state
-data/*.db
-data/*.db-shm
-data/*.db-wal
-threater.db
-threater.db-shm
-threater.db-wal
+# Local databases & runtime state
+data/*.db*
+*.db*
+*.sqlite*
 
-# Binaries and downloaded executables
+# Local binaries & downloaded tools
 *.exe
-yt-dlp.exe
-server/yt-dlp.exe
+yt-dlp*
 
-# Logs and environment files
+# Logs, environment files & secrets
 *.log
-server_run.log
+logs/
 .env
 .env.*
-.DS_Store
+*.pem
+*.key
 
-# IDE and scratch directories
+# OS, IDE & scratch
+.DS_Store
+Thumbs.db
 .idea/
 .vscode/
 scratch/
+tmp/
