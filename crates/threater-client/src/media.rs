@@ -62,10 +62,10 @@ pub fn sync_video_dimensions(
         return;
     }
 
-    // Cap at 1280px wide while preserving aspect ratio for both WebGPU & WebGL2
-    let (vw, vh) = if raw_w > 1280 {
-        let scale = 1280.0 / raw_w as f32;
-        (1280, ((raw_h as f32) * scale).round().max(1.0) as u32)
+    // Cap at 960px wide while preserving aspect ratio for fast universal WebGPU & WebGL2 upload
+    let (vw, vh) = if raw_w > 960 {
+        let scale = 960.0 / raw_w as f32;
+        (960, ((raw_h as f32) * scale).round().max(1.0) as u32)
     } else {
         (raw_w, raw_h)
     };
@@ -211,38 +211,14 @@ fn copy_video_frame_to_gpu(
         return;
     }
 
-    let is_webgpu = render_adapter.0.get_info().backend == wgpu::Backend::BrowserWebGpu;
-    if is_webgpu {
-        state.last_frame_seq = seq;
-        render_queue.0.copy_external_image_to_texture(
-            &wgpu::ImageCopyExternalImage {
-                source: wgpu::ExternalImageSource::HTMLVideoElement(video),
-                origin: wgpu::Origin2d::ZERO,
-                flip_y: false,
-            },
-            wgpu::ImageCopyTextureTagged {
-                texture: &gpu_image.texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-                color_space: wgpu::PredefinedColorSpace::Srgb,
-                premultiplied_alpha: false,
-            },
-            wgpu::Extent3d {
-                width: vw,
-                height: vh,
-                depth_or_array_layers: 1,
-            },
-        );
-    } else {
-        let now_ms = window.performance().map(|p| p.now()).unwrap_or(0.0);
-        if now_ms - state.last_upload_ms < 32.0 {
-            return;
-        }
-        state.last_upload_ms = now_ms;
-        state.last_frame_seq = seq;
-        upload_via_canvas_fallback(&doc, &video, gpu_image, &render_queue);
+    let now_ms = window.performance().map(|p| p.now()).unwrap_or(0.0);
+    if now_ms - state.last_upload_ms < 32.0 {
+        return;
     }
+    state.last_upload_ms = now_ms;
+    state.last_frame_seq = seq;
+    let _ = render_adapter;
+    upload_via_canvas_fallback(&doc, &video, gpu_image, &render_queue);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

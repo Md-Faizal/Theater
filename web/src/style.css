@@ -36,11 +36,12 @@ body {
 
 .video-decoder-node {
   position: fixed;
-  left: -4px;
-  top: -4px;
-  width: 2px;
-  height: 2px;
-  opacity: 0.001;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  opacity: 0.01;
+  z-index: -1;
   pointer-events: none;
 }
 

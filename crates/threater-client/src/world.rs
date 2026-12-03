@@ -1180,13 +1180,13 @@ pub fn build_watertight_theater(
     // =========================================================================
     let mut screen_img = Image::new_fill(
         Extent3d {
-            width: 1280,
-            height: 720,
+            width: 960,
+            height: 540,
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
         &[10, 14, 24, 255],
-        TextureFormat::Rgba8UnormSrgb,
+        TextureFormat::Rgba8Unorm,
         RenderAssetUsages::default(),
     );
     screen_img.texture_descriptor.usage =

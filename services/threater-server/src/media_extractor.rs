@@ -101,14 +101,18 @@ async fn resolve_media(
     }
 
     // 2. If it is YouTube or general video, attempt resolution via yt-dlp first
-    if let Ok(resolved) = resolve_via_yt_dlp(raw_url).await {
-        return Ok(Json(resolved));
+    match resolve_via_yt_dlp(raw_url).await {
+        Ok(resolved) => return Ok(Json(resolved)),
+        Err(err) => eprintln!("[media_extractor] yt-dlp failed for {raw_url}: {err}"),
     }
 
-    // 3. Fallback: If YouTube URL, attempt resolution via public Invidious instances
+    // 3. Fallback: If YouTube URL, attempt resolution via Invidious / Piped instances
     if is_youtube_url(raw_url) {
         if let Some(video_id) = extract_youtube_id(raw_url) {
             if let Ok(resolved) = resolve_via_invidious(&state.http_client, &video_id).await {
+                return Ok(Json(resolved));
+            }
+            if let Ok(resolved) = resolve_via_piped(&state.http_client, &video_id).await {
                 return Ok(Json(resolved));
             }
         }
@@ -268,6 +272,61 @@ async fn resolve_via_invidious(client: &Client, video_id: &str) -> Result<Resolv
     }
 
     Err("Could not resolve video stream from Invidious instances".to_string())
+}
+
+/// Fallback resolver using public Piped instances
+async fn resolve_via_piped(client: &Client, video_id: &str) -> Result<ResolvedMedia, String> {
+    let instances = [
+        "https://pipedapi.kavin.rocks",
+        "https://pipedapi.adminforge.de",
+    ];
+
+    for base in instances {
+        let api_url = format!("{base}/streams/{video_id}");
+        let resp = match client
+            .get(&api_url)
+            .timeout(std::time::Duration::from_secs(4))
+            .send()
+            .await
+        {
+            Ok(r) if r.status().is_success() => r,
+            _ => continue,
+        };
+
+        let json: serde_json::Value = match resp.json().await {
+            Ok(j) => j,
+            Err(_) => continue,
+        };
+
+        let title = json["title"]
+            .as_str()
+            .unwrap_or("YouTube Cinema Video")
+            .to_string();
+        let duration = json["duration"].as_f64();
+
+        if let Some(streams) = json["videoStreams"].as_array() {
+            if let Some(fmt) = streams.iter().find(|s| {
+                s["videoOnly"].as_bool() == Some(false)
+                    && s["mimeType"].as_str().unwrap_or("").contains("video/mp4")
+            }) {
+                if let Some(stream_url) = fmt["url"].as_str() {
+                    let proxy_url =
+                        format!("/api/media/proxy?url={}", urlencoding::encode(stream_url));
+                    return Ok(ResolvedMedia {
+                        title,
+                        stream_url: stream_url.to_string(),
+                        proxy_url,
+                        is_curved_compatible: true,
+                        format: "mp4".to_string(),
+                        duration_seconds: duration,
+                        thumbnail: Some(format!("https://i.ytimg.com/vi/{video_id}/hqdefault.jpg")),
+                    });
+                }
+            }
+        }
+    }
+
+    Err("Could not resolve video stream from Piped instances".to_string())
 }
 
 /// Proxies remote media streams to the browser <video> element with full Range header forwarding and CORS headers
