@@ -8,27 +8,27 @@ use crate::mesh_batch::{
     MeshBatch, spawn_batched_mesh, spawn_box_collider, spawn_oriented_box_collider,
 };
 
-// ── Exact Iconic IMAX Layout Constants (from original screen-1-imax/layout.ts) ──
+// ── Real IMAX Curvature & Front-Row Clearance Constants ──
 pub const ROOM_START_X: f32 = 2.2;
-pub const ROOM_END_X: f32 = 28.2;
+pub const ROOM_END_X: f32 = 31.2;
 pub const ROOM_HALF_WIDTH: f32 = 13.5;
-pub const CEILING_HEIGHT: f32 = 11.5;
+pub const CEILING_HEIGHT: f32 = 14.8;
 pub const BASE_FLOOR_Y: f32 = -2.0;
 
 pub const SCREEN_WIDTH: f32 = 24.0;
-pub const SCREEN_HEIGHT: f32 = 11.0;
-pub const SCREEN_RADIUS: f32 = 45.8;
-pub const SCREEN_BASE_X: f32 = 27.5;
-pub const SCREEN_CENTER_Y: f32 = 4.5;
-pub const SCREEN_CIRCLE_CENTER_X: f32 = SCREEN_BASE_X - SCREEN_RADIUS; // -18.3m
+pub const SCREEN_HEIGHT: f32 = 13.8;
+pub const SCREEN_RADIUS: f32 = 24.5;
+pub const SCREEN_BASE_X: f32 = 30.2;
+pub const SCREEN_CENTER_Y: f32 = 6.1;
+pub const SCREEN_CIRCLE_CENTER_X: f32 = SCREEN_BASE_X - SCREEN_RADIUS; // 5.7m
 
 pub const ROW_COUNT: usize = 10;
-pub const BACK_ROW_X: f32 = 5.2;
-pub const FRONT_ROW_X: f32 = 21.4;
+pub const BACK_ROW_X: f32 = 4.6;
+pub const FRONT_ROW_X: f32 = 18.0;
 pub const BACK_ROW_Y: f32 = 0.0;
 pub const FRONT_ROW_Y: f32 = -1.44;
 pub const SEAT_PLATFORM_THICK: f32 = 0.20;
-pub const SEATING_FOCAL_X: f32 = 48.0;
+pub const SEATING_FOCAL_X: f32 = 46.0;
 pub const SEAT_PITCH: f32 = 0.70;
 pub const CENTER_AISLE_WIDTH: f32 = 1.8;
 
@@ -781,14 +781,14 @@ pub fn build_watertight_theater(
         0.75,
     );
 
-    // Sidewall Acoustic Baffle Panels + Vertical Electric-Blue LED Fins + Coves
-    for x in [6.0_f32, 11.0, 16.0, 21.0, 26.0] {
+    // Sidewall Acoustic Baffle Panels + Tall Vertical Electric-Blue LED Fins + Coves
+    for x in [6.0_f32, 10.5, 15.0, 19.5, 24.0, 28.5] {
         for sign in [-1.0_f32, 1.0] {
             let z = sign * (ROOM_HALF_WIDTH - 0.2);
-            b_aud_carpet.add_box(Vec3::new(x, 5.5, z), Vec3::new(2.6, 7.5, 0.2), 0.95, 0.65);
+            b_aud_carpet.add_box(Vec3::new(x, 6.4, z), Vec3::new(2.6, 10.8, 0.2), 0.95, 0.65);
             b_led_blue.add_box(
-                Vec3::new(x, 5.5, z - sign * 0.14),
-                Vec3::new(0.12, 7.0, 0.06),
+                Vec3::new(x, 6.4, z - sign * 0.14),
+                Vec3::new(0.12, 10.2, 0.06),
                 1.0,
                 1.0,
             );
@@ -936,9 +936,9 @@ pub fn build_watertight_theater(
         );
     }
 
-    // Front Orchestra Floor (flush with Row 0 at Y = -1.44m)
-    let orch_start_x = FRONT_ROW_X + 1.30; // 22.70m
-    let orch_end_x = SCREEN_BASE_X + 0.2; // 27.70m
+    // Front Orchestra Floor (flush with Row 0 at Y = -1.44m, generous clearance to curved screen)
+    let orch_start_x = FRONT_ROW_X + 1.30; // 19.30m
+    let orch_end_x = SCREEN_BASE_X - 0.4; // 29.80m
     let orch_len = orch_end_x - orch_start_x;
     let orch_cx = (orch_start_x + orch_end_x) * 0.5;
     add_solid(

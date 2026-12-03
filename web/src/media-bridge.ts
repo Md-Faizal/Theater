@@ -15,32 +15,14 @@ export const INDIAN_OTT_PLATFORMS: OttPlatform[] = [
   { name: "YouTube", url: "https://www.youtube.com", tag: "4K Trailers" },
 ];
 
-function extractYoutubeId(url: string): string | null {
-  try {
-    const parsed = new URL(url.includes("://") ? url : `https://${url}`);
-    const host = parsed.hostname.toLowerCase();
-    if (host.includes("youtu.be")) {
-      return parsed.pathname.replace(/^\/+/, "").split("/")[0] || null;
-    }
-    if (parsed.searchParams.get("v")) {
-      return parsed.searchParams.get("v");
-    }
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    if (parts[0] === "shorts" || parts[0] === "embed" || parts[0] === "live") {
-      return parts[1] || null;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 export class MediaBridge {
   private readonly video: HTMLVideoElement;
   private hls: Hls | null = null;
   private castStream: MediaStream | null = null;
   private frameCounter = 0;
   private currentUrl = "";
+
+  private retriedViaProxy = false;
 
   constructor(
     video: HTMLVideoElement,
@@ -97,7 +79,22 @@ export class MediaBridge {
       this.onTimeUpdate(this.video.currentTime || 0, this.video.duration || 0, true);
     });
     this.video.addEventListener("error", () => {
-      this.onStatus("Video decode error (check CORS or try Tab Cast)");
+      const src = this.video.currentSrc || this.video.src || "";
+      if (
+        !this.retriedViaProxy &&
+        src.startsWith("http") &&
+        !src.includes("/api/media/proxy") &&
+        !this.castStream
+      ) {
+        this.retriedViaProxy = true;
+        const proxied = `${this.apiPrefix}/api/media/proxy?url=${encodeURIComponent(src)}`;
+        this.onStatus("Retrying stream via same-origin proxy for 3D screen…");
+        this.video.removeAttribute("crossorigin");
+        this.video.src = proxied;
+        void this.playSafe();
+        return;
+      }
+      this.onStatus("Video decode error (check URL or use Cast Tab)");
     });
   }
 
@@ -106,18 +103,11 @@ export class MediaBridge {
     if (this.ytIframe) this.ytIframe.src = "about:blank";
   }
 
-  private showYoutubeOverlay(videoId: string) {
-    if (!this.ytOverlay || !this.ytIframe) return;
-    const origin = encodeURIComponent(window.location.origin);
-    this.ytIframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&origin=${origin}`;
-    this.ytOverlay.classList.remove("hidden");
-    this.onStatus("YouTube Embed Theater Mode active (or use Tab Cast for curved screen)");
-  }
-
   async loadUrl(rawUrl: string) {
     let url = rawUrl.trim();
     if (!url) return;
 
+    this.retriedViaProxy = false;
     this.hideYoutubeOverlay();
     this.stopCast();
     if (this.hls) {
@@ -131,25 +121,15 @@ export class MediaBridge {
         const res = await fetch(`${this.apiPrefix}/api/media/resolve?url=${encodeURIComponent(url)}`);
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.proxy_url) {
-          // Use same-origin /fun/api/media/proxy so CORS & Range headers work on curved WebGPU screen!
+          // Use same-origin /fun/api/media/proxy so CORS & Range headers work on curved WebGPU/WebGL2 screen!
           url = `${this.apiPrefix}${data.proxy_url}`;
-          this.onStatus(`Curved IMAX YouTube: ${data.title || "Stream"}`);
+          this.onStatus(`Playing YouTube in 3D on curved IMAX screen: ${data.title || "Stream"}`);
         } else {
-          const ytId = extractYoutubeId(url);
-          if (ytId) {
-            this.showYoutubeOverlay(ytId);
-            return;
-          }
-          this.onStatus(data.error || "YouTube extraction failed — try Tab Cast");
+          this.onStatus(data.error || "YouTube blocked direct extraction — click Cast Tab to play on the 3D screen");
           return;
         }
       } catch {
-        const ytId = extractYoutubeId(url);
-        if (ytId) {
-          this.showYoutubeOverlay(ytId);
-          return;
-        }
-        this.onStatus("YouTube resolver unavailable — try Tab Cast");
+        this.onStatus("YouTube resolver unavailable — click Cast Tab to play on the 3D screen");
         return;
       }
     }

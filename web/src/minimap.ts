@@ -6,7 +6,7 @@ export interface RemotePlayerDot {
 }
 
 const WORLD_MIN_X = -60.0;
-const WORLD_MAX_X = 30.0;
+const WORLD_MAX_X = 33.0;
 const WORLD_MIN_Z = -29.5;
 const WORLD_MAX_Z = 29.5;
 
@@ -104,15 +104,15 @@ export class TheaterMinimap {
     // Grand Red Carpet Avenue -> Center Double Doors
     this.rect(ctx, -26.0, -2.1, 2.2, 2.1, w, h, "rgba(170, 18, 40, 0.65)", "#d4af37");
 
-    // 2. Screen 1 IMAX Auditorium Shell (+2.2 .. +28.2, Z: -13.5 .. +13.5)
-    this.rect(ctx, 2.2, -13.5, 28.2, 13.5, w, h, "#0b0f19", "#2c3750");
-    this.rect(ctx, 2.2, -13.2, 4.75, 13.2, w, h, "#151d30");
-    this.rect(ctx, 22.7, -13.2, 27.7, 13.2, w, h, "#151d30");
+    // 2. Screen 1 IMAX Auditorium Shell (+2.2 .. +31.2, Z: -13.5 .. +13.5)
+    this.rect(ctx, 2.2, -13.5, 31.2, 13.5, w, h, "#0b0f19", "#2c3750");
+    this.rect(ctx, 2.2, -13.2, 4.2, 13.2, w, h, "#151d30");
+    this.rect(ctx, 19.3, -13.2, 29.8, 13.2, w, h, "#151d30");
 
     // 10 Concentric Curved Stadium Tiers
-    const focalX = 48.0;
+    const focalX = 46.0;
     for (let r = 0; r < 10; r++) {
-      const rowX = 21.4 - (r / 9) * (21.4 - 5.2);
+      const rowX = 18.0 - (r / 9) * (18.0 - 4.6);
       const radius = focalX - rowX;
       ctx.strokeStyle = r === 9 ? "rgba(0, 180, 255, 0.45)" : "rgba(100, 130, 180, 0.35)";
       ctx.lineWidth = this.expanded ? 3.5 : 2;
@@ -135,14 +135,14 @@ export class TheaterMinimap {
     }
 
     // Center Aisle & Doors
-    this.rect(ctx, 4.75, -0.9, 22.7, 0.9, w, h, "rgba(0, 162, 255, 0.25)");
+    this.rect(ctx, 4.2, -0.9, 19.3, 0.9, w, h, "rgba(0, 162, 255, 0.25)");
     this.rect(ctx, 1.9, -1.6, 2.5, 1.6, w, h, "#00e5ff");
     this.rect(ctx, 23.6, -13.7, 25.4, -13.3, w, h, "#22c55e");
     this.rect(ctx, 23.6, 13.3, 25.4, 13.7, w, h, "#22c55e");
 
-    // Curved IMAX Screen
-    const screenR = 45.8;
-    const screenCx = -18.3;
+    // Real Curved IMAX Screen (R = 24.5m)
+    const screenR = 24.5;
+    const screenCx = 5.7;
     const halfA = Math.asin(12.0 / screenR);
     ctx.strokeStyle = "#38bdf8";
     ctx.lineWidth = 3.2;

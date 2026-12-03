@@ -168,7 +168,9 @@ async fn resolve_via_yt_dlp(raw_url: &str) -> Result<ResolvedMedia, String> {
     let command_future = Command::new(&binary_path)
         .arg("--dump-json")
         .arg("--extractor-args")
-        .arg("youtube:player_client=android,web")
+        .arg("youtube:player_client=android_vr,ios,tv_embedded,web")
+        .arg("--socket-timeout")
+        .arg("6")
         .arg("-f")
         .arg("18/best[ext=mp4]/best")
         .arg("--no-playlist")
@@ -176,9 +178,9 @@ async fn resolve_via_yt_dlp(raw_url: &str) -> Result<ResolvedMedia, String> {
         .arg(raw_url)
         .output();
 
-    let output = tokio::time::timeout(std::time::Duration::from_secs(25), command_future)
+    let output = tokio::time::timeout(std::time::Duration::from_secs(12), command_future)
         .await
-        .map_err(|_| "yt-dlp command timed out after 25s".to_string())?
+        .map_err(|_| "yt-dlp command timed out after 12s".to_string())?
         .map_err(|e| format!("Failed to spawn yt-dlp ({:?}): {e}", binary_path))?;
 
     if !output.status.success() {
@@ -213,15 +215,19 @@ async fn resolve_via_yt_dlp(raw_url: &str) -> Result<ResolvedMedia, String> {
 /// Fallback resolver using Invidious public streaming instances
 async fn resolve_via_invidious(client: &Client, video_id: &str) -> Result<ResolvedMedia, String> {
     let instances = [
-        "https://vid.puffyan.us",
+        "https://inv.nadeko.net",
         "https://invidious.nerdvpn.de",
-        "https://inv.tux.pizza",
-        "https://invidious.drgns.space",
+        "https://yewtu.be",
     ];
 
     for base in instances {
         let api_url = format!("{base}/api/v1/videos/{video_id}");
-        let resp = match client.get(&api_url).send().await {
+        let resp = match client
+            .get(&api_url)
+            .timeout(std::time::Duration::from_secs(4))
+            .send()
+            .await
+        {
             Ok(r) if r.status().is_success() => r,
             _ => continue,
         };
