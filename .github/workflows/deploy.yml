@@ -57,8 +57,11 @@ jobs:
         with:
           workspaces: . -> target
 
-      - name: 🔧 Install wasm-bindgen-cli
-        run: cargo install wasm-bindgen-cli --locked
+      - name: 🔧 Install matching wasm-bindgen-cli
+        run: |
+          WBG_VER=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep 'version =' | head -n1 | cut -d'"' -f2)
+          echo "Installing wasm-bindgen-cli $WBG_VER"
+          cargo install wasm-bindgen-cli --version "$WBG_VER" --locked
 
       - name: 🔍 Cargo Verification, WASM Client & Server Build
         run: |
