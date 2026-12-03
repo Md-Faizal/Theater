@@ -335,6 +335,25 @@ button {
   gap: 12px;
 }
 
+.yt-modal-card {
+  width: min(920px, 94vw);
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.yt-iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 10px;
+  background: #000;
+}
+
 .ott-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

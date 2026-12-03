@@ -334,100 +334,246 @@ pub fn build_watertight_theater(
     let mut b_led_exit = MeshBatch::default();
 
     // =========================================================================
-    // 1. GRAND CINE-MALL ATRIUM & FOYER (x: -34.0 .. +2.2, z: -18.0 .. +18.0)
+    // 1. GRAND 2-STORY CINE-MALL ATRIUM (x: -58.0 .. +2.2, z: -28.0 .. +28.0)
     // =========================================================================
-    // Solid Marble Floor & Outer Enclosure
+    let mall_len = 60.2_f32;
+    let mall_w = 56.0_f32;
+    let mall_cx = (-58.0 + 2.2) * 0.5;
+    let mall_h = 14.5_f32;
+
     add_solid(
         &mut commands,
         &mut b_marble,
-        Vec3::new(-15.9, -0.3, 0.0),
-        Vec3::new(36.6, 0.6, 36.8),
+        Vec3::new(mall_cx, -0.3, 0.0),
+        Vec3::new(mall_len + 0.8, 0.6, mall_w + 0.8),
         1.0,
         0.75,
     );
-    // Coffered Skylight Roof (y = 9.5m)
     add_solid(
         &mut commands,
         &mut b_travertine,
-        Vec3::new(-15.9, 9.8, 0.0),
-        Vec3::new(36.6, 0.6, 36.8),
+        Vec3::new(mall_cx, mall_h + 0.3, 0.0),
+        Vec3::new(mall_len + 0.8, 0.6, mall_w + 0.8),
         0.95,
         0.8,
     );
-    // West Entrance Wall (x = -34.2)
     add_solid(
         &mut commands,
         &mut b_travertine,
-        Vec3::new(-34.2, 4.75, 0.0),
-        Vec3::new(0.8, 10.2, 36.8),
+        Vec3::new(-58.2, mall_h * 0.5, 0.0),
+        Vec3::new(0.8, mall_h + 0.8, mall_w + 0.8),
         0.95,
         0.7,
     );
-    // North & South Mall Walls (z = +-18.2)
     for sign in [-1.0_f32, 1.0] {
         add_solid(
             &mut commands,
             &mut b_travertine,
-            Vec3::new(-15.9, 4.75, sign * 18.2),
-            Vec3::new(36.6, 10.2, 0.8),
+            Vec3::new(mall_cx, mall_h * 0.5, sign * 28.2),
+            Vec3::new(mall_len + 0.8, mall_h + 0.8, 0.8),
             0.95,
             0.7,
         );
     }
 
-    // Skylight Truss Ribs & Warm Strip Lights
-    for sx in [-30.0_f32, -22.0, -14.0, -6.0] {
-        b_metal.add_box(Vec3::new(sx, 9.3, 0.0), Vec3::new(0.4, 0.5, 34.0), 0.9, 0.7);
+    // Skylight Trusses & Warm Strip Lights
+    for sx in [-52.0_f32, -44.0, -36.0, -28.0, -20.0, -12.0, -4.0] {
+        b_metal.add_box(
+            Vec3::new(sx, mall_h - 0.35, 0.0),
+            Vec3::new(0.45, 0.6, 28.0),
+            0.9,
+            0.7,
+        );
         b_led_amber.add_box(
-            Vec3::new(sx, 9.0, 0.0),
-            Vec3::new(0.18, 0.08, 30.0),
+            Vec3::new(sx, mall_h - 0.7, 0.0),
+            Vec3::new(0.18, 0.08, 25.0),
             1.0,
             1.0,
         );
     }
 
-    // Central Atrium Fountain (x = -24.0, z = 0.0)
+    // Level 2 Mezzanine Galleries (y = 5.0m) & Overlook Sky-Bridges
+    let mezz_y = 5.0_f32;
+    let mezz_thick = 0.35_f32;
+    for sign in [-1.0_f32, 1.0] {
+        add_solid(
+            &mut commands,
+            &mut b_marble,
+            Vec3::new(mall_cx, mezz_y - mezz_thick * 0.5, sign * 22.25),
+            Vec3::new(mall_len - 4.0, mezz_thick, 11.5),
+            1.0,
+            0.75,
+        );
+        add_solid(
+            &mut commands,
+            &mut b_metal,
+            Vec3::new(mall_cx, mezz_y + 0.5, sign * 16.55),
+            Vec3::new(mall_len - 4.0, 1.0, 0.12),
+            0.9,
+            0.7,
+        );
+        b_brass.add_box(
+            Vec3::new(mall_cx, mezz_y + 1.05, sign * 16.55),
+            Vec3::new(mall_len - 4.0, 0.1, 0.16),
+            1.0,
+            0.8,
+        );
+        b_led_blue.add_box(
+            Vec3::new(mall_cx, mezz_y - 0.35, sign * 16.45),
+            Vec3::new(mall_len - 4.0, 0.08, 0.06),
+            1.0,
+            1.0,
+        );
+        for col_x in [-48.0_f32, -36.0, -24.0, -12.0] {
+            add_solid(
+                &mut commands,
+                &mut b_travertine,
+                Vec3::new(col_x, 2.5, sign * 16.4),
+                Vec3::new(1.1, 5.0, 1.1),
+                0.95,
+                0.65,
+            );
+            b_brass.add_box(
+                Vec3::new(col_x, 0.15, sign * 16.4),
+                Vec3::new(1.3, 0.3, 1.3),
+                1.0,
+                0.75,
+            );
+            b_brass.add_box(
+                Vec3::new(col_x, 4.85, sign * 16.4),
+                Vec3::new(1.3, 0.3, 1.3),
+                1.0,
+                0.75,
+            );
+        }
+    }
+    for bx in [-50.0_f32, -7.0] {
+        add_solid(
+            &mut commands,
+            &mut b_marble,
+            Vec3::new(bx, mezz_y - mezz_thick * 0.5, 0.0),
+            Vec3::new(4.6, mezz_thick, 33.0),
+            1.0,
+            0.75,
+        );
+        for side in [-1.0_f32, 1.0] {
+            let ex = bx + side * 2.25;
+            add_solid(
+                &mut commands,
+                &mut b_metal,
+                Vec3::new(ex, mezz_y + 0.5, 0.0),
+                Vec3::new(0.10, 1.0, 32.8),
+                0.9,
+                0.7,
+            );
+            b_brass.add_box(
+                Vec3::new(ex, mezz_y + 1.05, 0.0),
+                Vec3::new(0.14, 0.10, 32.8),
+                1.0,
+                0.8,
+            );
+        }
+    }
+
+    // Twin Walkable Escalators rising from Ground (-39.0, 0.0) to Mezzanine (-24.0, 5.0)
+    let esca_len = 15.8_f32;
+    let esca_angle = (5.0_f32).atan2(15.0);
+    let esca_rot = Quat::from_rotation_z(esca_angle);
+    for sign in [-1.0_f32, 1.0] {
+        let ez = sign * 14.2;
+        add_oriented_solid(
+            &mut commands,
+            &mut b_metal,
+            Vec3::new(-31.5, 2.5, ez),
+            Vec3::new(esca_len, 0.45, 2.2),
+            esca_rot,
+            0.95,
+            0.7,
+        );
+        b_led_amber.add_oriented_box(
+            Vec3::new(-31.5, 2.75, ez),
+            Vec3::new(esca_len - 0.4, 0.06, 1.7),
+            esca_rot,
+            1.0,
+            1.0,
+        );
+        add_solid(
+            &mut commands,
+            &mut b_aud_shell,
+            Vec3::new(-40.2, 0.1, ez),
+            Vec3::new(2.4, 0.2, 2.4),
+            0.95,
+            0.7,
+        );
+        add_solid(
+            &mut commands,
+            &mut b_aud_shell,
+            Vec3::new(-23.0, 4.9, ez),
+            Vec3::new(2.8, 0.25, 4.6),
+            0.95,
+            0.7,
+        );
+    }
+
+    // Central Grand Atrium Water Fountain & 4-Sided Suspended Media Cube (x = -32.0, z = 0.0)
     add_solid(
         &mut commands,
         &mut b_marble,
-        Vec3::new(-24.0, 0.25, 0.0),
-        Vec3::new(4.8, 0.5, 4.8),
+        Vec3::new(-32.0, 0.24, 0.0),
+        Vec3::new(8.2, 0.48, 8.2),
         1.0,
         0.7,
     );
     add_solid(
         &mut commands,
         &mut b_marble,
-        Vec3::new(-24.0, 0.75, 0.0),
-        Vec3::new(2.2, 0.6, 2.2),
+        Vec3::new(-32.0, 0.75, 0.0),
+        Vec3::new(4.0, 0.65, 4.0),
         1.0,
         0.75,
     );
     b_led_blue.add_box(
-        Vec3::new(-24.0, 0.52, 0.0),
-        Vec3::new(4.3, 0.06, 4.3),
+        Vec3::new(-32.0, 0.50, 0.0),
+        Vec3::new(7.4, 0.06, 7.4),
+        1.0,
+        1.0,
+    );
+    b_brass.add_box(
+        Vec3::new(-32.0, 2.4, 0.0),
+        Vec3::new(0.75, 2.8, 0.75),
+        0.98,
+        0.75,
+    );
+    b_aud_shell.add_box(
+        Vec3::new(-32.0, 10.2, 0.0),
+        Vec3::new(4.2, 2.6, 4.2),
+        0.95,
+        0.7,
+    );
+    b_led_blue.add_box(
+        Vec3::new(-32.0, 10.2, 0.0),
+        Vec3::new(4.3, 2.2, 4.3),
         1.0,
         1.0,
     );
 
-    // Grand Red Carpet Avenue (from Atrium x=-18.5 straight to IMAX Double Doors at x=+2.2)
+    // Grand Red Carpet Avenue (from Atrium x=-26.0 straight to IMAX Double Doors at x=+2.2)
     b_red_carpet.add_box(
-        Vec3::new(-8.2, 0.012, 0.0),
-        Vec3::new(20.6, 0.024, 3.8),
+        Vec3::new(-11.9, 0.012, 0.0),
+        Vec3::new(28.2, 0.024, 4.2),
         1.0,
         0.85,
     );
     for sign in [-1.0_f32, 1.0] {
         b_brass.add_box(
-            Vec3::new(-8.2, 0.016, sign * 1.95),
-            Vec3::new(20.6, 0.032, 0.1),
+            Vec3::new(-11.9, 0.016, sign * 2.15),
+            Vec3::new(28.2, 0.032, 0.1),
             1.0,
             0.8,
         );
-        // Brass Stanchions along Red Carpet
-        for bx in [-16.0_f32, -11.0, -6.0, -1.0] {
+        for bx in [-22.0_f32, -16.0, -10.0, -4.0] {
             b_brass.add_box(
-                Vec3::new(bx, 0.45, sign * 2.2),
+                Vec3::new(bx, 0.45, sign * 2.4),
                 Vec3::new(0.10, 0.9, 0.10),
                 0.98,
                 0.7,
@@ -435,42 +581,42 @@ pub fn build_watertight_theater(
         }
     }
 
-    // North Promenade: "Popcorn & Co." Concession Bar (z = +13.5)
+    // North Promenade: "Popcorn & Co." Concession Bar (z = +21.5)
     add_solid(
         &mut commands,
         &mut b_aud_shell,
-        Vec3::new(-16.0, 0.6, 13.8),
-        Vec3::new(8.0, 1.2, 1.5),
+        Vec3::new(-38.0, 0.6, 21.5),
+        Vec3::new(9.0, 1.2, 1.6),
         0.95,
         0.7,
     );
     b_brass.add_box(
-        Vec3::new(-16.0, 1.24, 13.8),
-        Vec3::new(8.2, 0.08, 1.6),
+        Vec3::new(-38.0, 1.24, 21.5),
+        Vec3::new(9.2, 0.08, 1.7),
         1.0,
         0.85,
     );
-    for mx in [-18.5_f32, -16.0, -13.5] {
+    for mx in [-41.0_f32, -38.0, -35.0] {
         b_led_amber.add_box(
-            Vec3::new(mx, 3.4, 17.65),
-            Vec3::new(2.0, 1.2, 0.08),
+            Vec3::new(mx, 3.3, 27.6),
+            Vec3::new(2.2, 1.3, 0.08),
             1.0,
             1.0,
         );
     }
 
-    // South Promenade: "Pixel Palace" Neon Arcade & VIP Lounge (z = -13.5)
-    for ax in [-20.0_f32, -17.5, -15.0] {
+    // South Promenade: "Pixel Palace" Neon Arcade & VIP Banquettes (z = -21.5)
+    for ax in [-42.0_f32, -39.5, -37.0, -34.5] {
         add_solid(
             &mut commands,
             &mut b_aud_shell,
-            Vec3::new(ax, 1.0, -16.4),
+            Vec3::new(ax, 1.0, -25.8),
             Vec3::new(0.9, 2.0, 1.0),
             0.95,
             0.65,
         );
         b_led_neon.add_box(
-            Vec3::new(ax, 1.45, -15.86),
+            Vec3::new(ax, 1.45, -25.25),
             Vec3::new(0.7, 0.65, 0.05),
             1.0,
             1.0,
@@ -479,16 +625,16 @@ pub fn build_watertight_theater(
     add_solid(
         &mut commands,
         &mut b_red_carpet,
-        Vec3::new(-9.0, 0.35, -15.2),
-        Vec3::new(4.8, 0.7, 1.4),
+        Vec3::new(-16.0, 0.35, -22.5),
+        Vec3::new(5.2, 0.7, 1.5),
         0.95,
         0.65,
     );
     add_solid(
         &mut commands,
         &mut b_marble,
-        Vec3::new(-9.0, 0.26, -13.0),
-        Vec3::new(2.8, 0.52, 1.0),
+        Vec3::new(-16.0, 0.26, -20.2),
+        Vec3::new(3.0, 0.52, 1.1),
         0.95,
         0.7,
     );
@@ -498,27 +644,27 @@ pub fn build_watertight_theater(
     // =========================================================================
     let room_full_width = ROOM_HALF_WIDTH * 2.0; // 27.0m
     let doorway_width = 3.2_f32;
-    let flank_width = (room_full_width - doorway_width) * 0.5;
+    let flank_width = (mall_w - doorway_width) * 0.5;
     let flank_center_z = doorway_width * 0.5 + flank_width * 0.5;
     let wall_center_y = (CEILING_HEIGHT + BASE_FLOOR_Y) * 0.5;
     let total_wall_h = CEILING_HEIGHT - BASE_FLOOR_Y;
 
-    // Foundation wall below lobby floor (y: -2.0 .. 0.0) across full width
+    // Foundation wall below lobby floor (y: -2.0 .. 0.0) across full mall width
     add_solid(
         &mut commands,
         &mut b_aud_shell,
         Vec3::new(ROOM_START_X, BASE_FLOOR_Y * 0.5, 0.0),
-        Vec3::new(0.5, -BASE_FLOOR_Y, room_full_width + 9.0),
+        Vec3::new(0.5, -BASE_FLOOR_Y, mall_w + 0.8),
         0.9,
         0.65,
     );
-    // Upper West Auditorium Wall above doorway (y: 3.6 .. 11.5)
-    let upper_h = CEILING_HEIGHT - 3.6;
+    // Upper West Auditorium Wall above doorway (y: 3.6 .. 14.5)
+    let upper_h = mall_h - 3.6;
     add_solid(
         &mut commands,
         &mut b_aud_shell,
         Vec3::new(ROOM_START_X, 3.6 + upper_h * 0.5, 0.0),
-        Vec3::new(0.5, upper_h, room_full_width + 9.0),
+        Vec3::new(0.5, upper_h, mall_w + 0.8),
         0.95,
         0.7,
     );
@@ -527,8 +673,8 @@ pub fn build_watertight_theater(
         add_solid(
             &mut commands,
             &mut b_aud_shell,
-            Vec3::new(ROOM_START_X, 1.8, sign * (flank_center_z + 2.25)),
-            Vec3::new(0.5, 3.6, flank_width + 4.5),
+            Vec3::new(ROOM_START_X, 1.8, sign * flank_center_z),
+            Vec3::new(0.5, 3.6, flank_width + 0.4),
             0.95,
             0.65,
         );

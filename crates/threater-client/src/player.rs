@@ -367,15 +367,23 @@ pub fn handle_interactions_and_shortcuts(
 
 pub fn determine_zone_name(pos: Vec3) -> &'static str {
     if pos.x < 2.2 {
-        if pos.x < -19.5 && pos.z.abs() < 6.0 {
+        if pos.y > 4.2 {
+            if pos.z.abs() < 16.0 {
+                "Level 2 Sky-Bridge Overlook"
+            } else {
+                "Level 2 Mezzanine Gallery"
+            }
+        } else if (pos.x > -41.0 && pos.x < -22.0) && (pos.z.abs() - 14.2).abs() < 2.0 {
+            "Atrium Escalator"
+        } else if pos.x < -26.0 && pos.z.abs() < 8.0 {
             "Atrium Fountain Plaza"
-        } else if pos.z > 9.0 {
+        } else if pos.z > 18.0 {
             "Popcorn & Co. Concessions"
-        } else if pos.z < -9.0 && pos.x < -13.0 {
+        } else if pos.z < -18.0 && pos.x < -25.0 {
             "Pixel Palace Arcade"
-        } else if pos.z < -9.0 {
+        } else if pos.z < -18.0 {
             "VIP Lounge"
-        } else if pos.z.abs() < 2.5 {
+        } else if pos.z.abs() < 2.8 {
             "Red Carpet Avenue"
         } else {
             "Grand Cine-Mall Atrium"

@@ -7,13 +7,33 @@ export interface OttPlatform {
 }
 
 export const INDIAN_OTT_PLATFORMS: OttPlatform[] = [
-  { name: "JioHotstar", url: "https://www.hotstar.com", tag: "Sports & Cinema" },
+  { name: "JioHotstar", url: "https://www.hotstar.com/in", tag: "Sports & Cinema" },
   { name: "Prime Video", url: "https://www.primevideo.com", tag: "4K HDR" },
-  { name: "Netflix", url: "https://www.netflix.com", tag: "Originals" },
+  { name: "Netflix", url: "https://www.netflix.com/browse", tag: "Originals" },
   { name: "SonyLIV", url: "https://www.sonyliv.com", tag: "Live & Shows" },
   { name: "ZEE5", url: "https://www.zee5.com", tag: "Movies" },
   { name: "YouTube", url: "https://www.youtube.com", tag: "4K Trailers" },
 ];
+
+function extractYoutubeId(url: string): string | null {
+  try {
+    const parsed = new URL(url.includes("://") ? url : `https://${url}`);
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes("youtu.be")) {
+      return parsed.pathname.replace(/^\/+/, "").split("/")[0] || null;
+    }
+    if (parsed.searchParams.get("v")) {
+      return parsed.searchParams.get("v");
+    }
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts[0] === "shorts" || parts[0] === "embed" || parts[0] === "live") {
+      return parts[1] || null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export class MediaBridge {
   private readonly video: HTMLVideoElement;
@@ -24,6 +44,8 @@ export class MediaBridge {
 
   constructor(
     video: HTMLVideoElement,
+    private readonly ytOverlay: HTMLElement | null,
+    private readonly ytIframe: HTMLIFrameElement | null,
     private readonly apiPrefix: string,
     private readonly onStatus: (msg: string) => void,
     private readonly onTimeUpdate: (cur: number, dur: number, paused: boolean) => void,
@@ -50,17 +72,19 @@ export class MediaBridge {
         vid.requestVideoFrameCallback!(onFrame);
       };
       vid.requestVideoFrameCallback(onFrame);
-    } else {
-      const tick = () => {
-        if (this.video.readyState >= 2 && !this.video.paused) {
-          this.bumpFrameSeq();
-        }
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
     }
 
+    // Continuous rAF backup for MediaStream / WebRTC Tab Cast where RVFC may throttle
+    const tick = () => {
+      if (this.video.readyState >= 2 && (!this.video.paused || this.castStream !== null)) {
+        this.bumpFrameSeq();
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+
     this.video.addEventListener("loadeddata", () => this.bumpFrameSeq());
+    this.video.addEventListener("playing", () => this.bumpFrameSeq());
     this.video.addEventListener("seeked", () => this.bumpFrameSeq());
     this.video.addEventListener("timeupdate", () => {
       this.onTimeUpdate(this.video.currentTime || 0, this.video.duration || 0, this.video.paused);
@@ -73,70 +97,98 @@ export class MediaBridge {
       this.onTimeUpdate(this.video.currentTime || 0, this.video.duration || 0, true);
     });
     this.video.addEventListener("error", () => {
-      this.onStatus("Video decode error (check CORS or try OTT Tab Cast)");
+      this.onStatus("Video decode error (check CORS or try Tab Cast)");
     });
   }
 
+  hideYoutubeOverlay() {
+    if (this.ytOverlay) this.ytOverlay.classList.add("hidden");
+    if (this.ytIframe) this.ytIframe.src = "about:blank";
+  }
+
+  private showYoutubeOverlay(videoId: string) {
+    if (!this.ytOverlay || !this.ytIframe) return;
+    const origin = encodeURIComponent(window.location.origin);
+    this.ytIframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&origin=${origin}`;
+    this.ytOverlay.classList.remove("hidden");
+    this.onStatus("YouTube Embed Theater Mode active (or use Tab Cast for curved screen)");
+  }
+
   async loadUrl(rawUrl: string) {
-      let url = rawUrl.trim();
-      if (!url) return;
+    let url = rawUrl.trim();
+    if (!url) return;
 
-      this.stopCast();
-      if (this.hls) {
-        this.hls.destroy();
-        this.hls = null;
-      }
+    this.hideYoutubeOverlay();
+    this.stopCast();
+    if (this.hls) {
+      this.hls.destroy();
+      this.hls = null;
+    }
 
-      if (/youtube\.com|youtu\.be/i.test(url)) {
-        this.onStatus("Resolving YouTube stream via backend…");
-        try {
-          const res = await fetch(`${this.apiPrefix}/api/media/resolve?url=${encodeURIComponent(url)}`);
-          const data = await res.json();
-          if (res.ok && data.stream_url) {
-            url = data.stream_url;
-          } else {
-            this.onStatus(data.error || "Could not extract YouTube stream — use Tab Cast");
+    if (/youtube\.com|youtu\.be/i.test(url)) {
+      this.onStatus("Extracting curved IMAX stream via backend yt-dlp…");
+      try {
+        const res = await fetch(`${this.apiPrefix}/api/media/resolve?url=${encodeURIComponent(url)}`);
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.proxy_url) {
+          // Use same-origin /fun/api/media/proxy so CORS & Range headers work on curved WebGPU screen!
+          url = `${this.apiPrefix}${data.proxy_url}`;
+          this.onStatus(`Curved IMAX YouTube: ${data.title || "Stream"}`);
+        } else {
+          const ytId = extractYoutubeId(url);
+          if (ytId) {
+            this.showYoutubeOverlay(ytId);
             return;
           }
-        } catch {
-          this.onStatus("YouTube resolver unavailable — use Tab Cast");
+          this.onStatus(data.error || "YouTube extraction failed — try Tab Cast");
           return;
         }
+      } catch {
+        const ytId = extractYoutubeId(url);
+        if (ytId) {
+          this.showYoutubeOverlay(ytId);
+          return;
+        }
+        this.onStatus("YouTube resolver unavailable — try Tab Cast");
+        return;
       }
-
-      this.currentUrl = url;
-      if (url.startsWith("blob:")) {
-        this.video.removeAttribute("crossorigin");
-      } else {
-        this.video.crossOrigin = "anonymous";
-      }
-
-      if (url.includes(".m3u8") && Hls.isSupported()) {
-        this.hls = new Hls({ enableWorker: true });
-        this.hls.loadSource(url);
-        this.hls.attachMedia(this.video);
-        this.hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          void this.playSafe();
-        });
-        this.hls.on(Hls.Events.ERROR, (_ev, data) => {
-          if (data.fatal) {
-            this.onStatus(`HLS error (${data.details}) — try another reel or Tab Cast`);
-          }
-        });
-      } else {
-        this.video.src = url;
-        await this.playSafe();
-      }
-      this.onStatus(`Playing: ${url.slice(0, 52)}`);
     }
+
+    this.currentUrl = rawUrl.trim();
+    this.video.pause();
+    this.video.srcObject = null;
+
+    if (url.startsWith("blob:") || url.startsWith("/") || url.startsWith(window.location.origin)) {
+      this.video.removeAttribute("crossorigin");
+    } else {
+      this.video.crossOrigin = "anonymous";
+    }
+
+    if (url.includes(".m3u8") && Hls.isSupported()) {
+      this.hls = new Hls({ enableWorker: true });
+      this.hls.loadSource(url);
+      this.hls.attachMedia(this.video);
+      this.hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        void this.playSafe();
+      });
+      this.hls.on(Hls.Events.ERROR, (_ev, data) => {
+        if (data.fatal) {
+          this.onStatus(`HLS error (${data.details}) — try another stream or Tab Cast`);
+        }
+      });
+    } else {
+      this.video.src = url;
+      await this.playSafe();
+    }
+    this.onStatus(`Playing on curved IMAX screen`);
+  }
 
   private async playSafe() {
     try {
       await this.video.play();
     } catch {
-      // Browser autoplay policy fallback: unmute after click or start muted
       this.video.muted = true;
-      await this.video.play().catch(() => { });
+      await this.video.play().catch(() => {});
       this.onStatus("Playing muted (click Unmute for audio)");
     }
   }
@@ -147,23 +199,51 @@ export class MediaBridge {
     this.onStatus(`Local file: ${file.name}`);
   }
 
-  async startTabCast() {
+  async startTabCast(): Promise<boolean> {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      this.onStatus("Screen/Tab casting requires HTTPS and a desktop browser");
+      return false;
+    }
+
     try {
+      this.hideYoutubeOverlay();
       this.stopCast();
+      if (this.hls) {
+        this.hls.destroy();
+        this.hls = null;
+      }
+
+      this.onStatus("Select a browser tab and enable 'Share tab audio'…");
       this.castStream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: 60 },
+        video: {
+          displaySurface: "browser",
+          frameRate: { ideal: 60, max: 60 },
+          width: { ideal: 1920, max: 3840 },
+          height: { ideal: 1080, max: 2160 },
+        },
         audio: true,
       });
+
+      this.video.pause();
+      this.video.removeAttribute("src");
       this.video.removeAttribute("crossorigin");
       this.video.srcObject = this.castStream;
+      this.video.muted = true; // Avoid host echo loop & allow instant autoplay
+      this.video.playsInline = true;
       await this.playSafe();
-      this.onStatus("Live OTT / Browser Tab Cast active");
+
+      this.bumpFrameSeq();
+      this.onStatus("Live OTT / Browser Tab Cast projecting onto curved IMAX screen");
+
       this.castStream.getVideoTracks()[0]?.addEventListener("ended", () => {
         this.stopCast();
         this.onStatus("Tab Cast ended");
       });
-    } catch {
-      this.onStatus("Tab Cast cancelled");
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "cancelled";
+      this.onStatus(`Tab Cast ${msg}`);
+      return false;
     }
   }
 
@@ -171,7 +251,10 @@ export class MediaBridge {
     if (this.castStream) {
       this.castStream.getTracks().forEach((t) => t.stop());
       this.castStream = null;
+    }
+    if (this.video.srcObject) {
       this.video.srcObject = null;
+      this.video.pause();
     }
   }
 

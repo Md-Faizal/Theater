@@ -103,9 +103,10 @@
       <div class="row">
         <input id="local-file-input" type="file" accept="video/*" class="hidden" />
         <button id="local-file-btn" type="button" class="btn-ghost flex-1">Local Video</button>
-        <button id="open-ott-btn" type="button" class="btn-lime flex-1">Indian OTT &amp; Cast</button>
+        <button id="quick-cast-btn" type="button" class="btn-cyan flex-1">Cast Tab</button>
+        <button id="open-ott-btn" type="button" class="btn-lime flex-1">OTT Hub</button>
       </div>
-      <p id="media-status" class="status-line">Ready — select a demo stream or local file</p>
+      <p id="media-status" class="status-line">Ready — select a demo stream, YouTube link, or Cast Tab</p>
     </section>
 
     <section class="dock-section chat-section">
@@ -120,6 +121,17 @@
       </form>
     </section>
   </aside>
+
+  <!-- YouTube Fallback Theater Overlay (used only if backend yt-dlp extraction is blocked) -->
+  <div id="yt-overlay" class="modal-backdrop hidden">
+    <div class="yt-modal-card">
+      <div class="section-head">
+        <span class="eyebrow">YOUTUBE THEATER PLAYER</span>
+        <button id="close-yt-btn" type="button" class="btn-ghost">Close</button>
+      </div>
+      <iframe id="yt-fallback-iframe" class="yt-iframe" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    </div>
+  </div>
 
   <!-- Indian OTT Hub & Tab Cast Modal -->
   <div id="ott-modal" class="modal-backdrop hidden">

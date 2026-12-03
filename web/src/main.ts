@@ -75,6 +75,10 @@ const ottGrid = document.getElementById("ott-grid") as HTMLElement;
 const openOttBtn = document.getElementById("open-ott-btn") as HTMLButtonElement;
 const closeOttBtn = document.getElementById("close-ott-btn") as HTMLButtonElement;
 const castTabBtn = document.getElementById("cast-tab-btn") as HTMLButtonElement;
+const quickCastBtn = document.getElementById("quick-cast-btn") as HTMLButtonElement;
+const ytOverlay = document.getElementById("yt-overlay") as HTMLElement;
+const ytIframe = document.getElementById("yt-fallback-iframe") as HTMLIFrameElement;
+const closeYtBtn = document.getElementById("close-yt-btn") as HTMLButtonElement;
 
 const chatLog = document.getElementById("chat-log") as HTMLElement;
 const chatForm = document.getElementById("chat-form") as HTMLFormElement;
@@ -98,6 +102,8 @@ let activeProfile: AccountProfile | null = null;
 
   const mediaBridge = new MediaBridge(
     cinemaVideo,
+    ytOverlay,
+    ytIframe,
     apiPrefix,
     (msg) => {
       mediaStatus.textContent = msg;
@@ -269,9 +275,17 @@ let activeProfile: AccountProfile | null = null;
       ottModal.classList.add("hidden");
       focusCanvas();
     });
-    castTabBtn.addEventListener("click", () => {
+    castTabBtn.addEventListener("click", async () => {
       ottModal.classList.add("hidden");
-      void mediaBridge.startTabCast();
+      await mediaBridge.startTabCast();
+      focusCanvas();
+    });
+    quickCastBtn.addEventListener("click", async () => {
+      await mediaBridge.startTabCast();
+      focusCanvas();
+    });
+    closeYtBtn.addEventListener("click", () => {
+      mediaBridge.hideYoutubeOverlay();
       focusCanvas();
     });
 
