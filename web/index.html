@@ -4,50 +4,142 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Threater — Rust WebGPU Virtual Cinema</title>
+  <title>Threater — Rust WebGPU IMAX Cinema</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 
 <body>
-  <canvas id="threater-canvas"></canvas>
+  <canvas id="threater-canvas" tabindex="0"></canvas>
 
-  <!-- Hidden Offscreen Video & Texture Bridge Buffer -->
-  <video id="cinema-video" playsinline crossorigin="anonymous" class="hidden-media"></video>
-  <canvas id="cinema-video-buffer" width="960" height="540" class="hidden-media"></canvas>
+  <!-- Active Offscreen Video (1x1 non-display-none so Chromium ALWAYS decodes video frames!) -->
+  <video id="cinema-video" playsinline crossorigin="anonymous" class="video-decoder-node"></video>
 
-  <!-- Floating HUD Dock (Bottom-Right) -->
-  <aside id="cinema-hud" class="hud-dock hidden">
-    <div class="hud-header">
-      <span class="badge">NEXUS · WEBGPU</span>
-      <span id="hud-room-name" class="room-pill">imax-auditorium</span>
+  <!-- Shared Telemetry Bridge DOM Node (Rust <-> TS HUD/Minimap) -->
+  <div id="threater-telemetry" class="hidden"></div>
+
+  <!-- Top Telemetry & Quick Controls Bar -->
+  <header id="top-bar" class="top-bar hidden">
+    <div class="top-left">
+      <span class="brand-badge">IMAX · WEBGPU</span>
+      <span id="hud-room-name" class="pill">imax-auditorium</span>
+      <span id="zone-badge" class="pill accent-cyan">Grand Lobby</span>
+      <span id="fps-badge" class="pill accent-lime">-- FPS</span>
     </div>
-    <div class="hud-row">
-      <select id="showcase-select" class="hud-select">
-        <option value="">Select Demo Stream…</option>
-        <option value="https://vjs.zencdn.net/v/oceans.mp4">4K IMAX Oceans (MP4)</option>
-        <option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Big Buck Bunny (HLS)</option>
+    <div class="top-actions">
+      <button id="btn-lights" type="button" class="top-btn" title="Toggle House Lights [L]">Lights</button>
+      <button id="btn-pacing" type="button" class="top-btn" title="Toggle Display Sync vs Uncapped FPS [U]">Sync</button>
+      <select id="select-scale" class="top-select" title="Render Resolution Scale">
+        <option value="0.75x">0.75x Slimline</option>
+        <option value="1.0x" selected>1.0x Balanced</option>
+        <option value="native">Native HiDPI</option>
       </select>
-      <button id="load-stream-btn" type="button" class="hud-btn primary">Play</button>
+      <button id="btn-fly" type="button" class="top-btn" title="Toggle Fly Mode [V]">Fly</button>
+      <button id="btn-respawn" type="button" class="top-btn" title="Respawn in Lobby [R]">Respawn</button>
+      <button id="btn-toggle-dock" type="button" class="top-btn active" title="Toggle Control Drawer [Tab]">Panel</button>
     </div>
-    <div class="hud-row">
-      <input id="custom-url-input" type="url" placeholder="Paste MP4 / HLS .m3u8 URL…" class="hud-input" />
-      <button id="play-url-btn" type="button" class="hud-btn">Load</button>
+  </header>
+
+  <!-- Center Crosshair & Contextual Action Prompt -->
+  <div id="crosshair-wrap" class="crosshair-wrap hidden">
+    <div class="crosshair-dot"></div>
+    <div id="context-prompt" class="context-prompt hidden"></div>
+    <div id="look-hint" class="look-hint">Click Viewport to Lock Look · Hold Drag or Arrows to Look · WASD Walk</div>
+  </div>
+
+  <!-- Top-Right Interactive Architectural Minimap -->
+  <section id="minimap-card" class="minimap-card hidden">
+    <div class="minimap-header">
+      <span>VENUE MAP</span>
+      <button id="btn-expand-map" type="button" class="mini-btn" title="Expand Minimap [M]">[M]</button>
     </div>
-    <div class="hud-row">
-      <input id="local-file-input" type="file" accept="video/*" class="hidden-media" />
-      <button id="local-file-btn" type="button" class="hud-btn">Local File</button>
-      <button id="cast-tab-btn" type="button" class="hud-btn accent">Cast OTT Tab</button>
-      <button id="mute-btn" type="button" class="hud-btn">Mute</button>
-    </div>
-    <p id="media-status" class="hud-status">Click 3D viewport to look · WASD move · Space jump · E sit · L lights · F3 HUD</p>
+    <canvas id="minimap-canvas"></canvas>
+  </section>
+
+  <!-- Feature-Rich Right Cinema Control & Chat Drawer -->
+  <aside id="cinema-dock" class="cinema-dock hidden">
+    <section class="dock-section">
+      <div class="section-head">
+        <span>NOW PLAYING</span>
+        <span id="video-time" class="mono-dim">00:00 / 00:00</span>
+      </div>
+      <div class="row">
+        <button id="btn-play-pause" type="button" class="btn-cyan">Play</button>
+        <button id="btn-skip-back" type="button" class="btn-ghost">-10s</button>
+        <button id="btn-skip-fwd" type="button" class="btn-ghost">+10s</button>
+        <button id="btn-mute" type="button" class="btn-ghost">Mute</button>
+        <select id="select-speed" class="mini-select" title="Playback Speed">
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+      </div>
+      <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" />
+      <div class="row volume-row">
+        <span class="label-dim">Vol</span>
+        <input id="volume-slider" type="range" min="0" max="1" value="0.85" step="0.05" />
+        <span class="label-dim">Sens</span>
+        <input id="sens-slider" type="range" min="0.0008" max="0.006" value="0.0024" step="0.0002" />
+      </div>
+    </section>
+
+    <section class="dock-section">
+      <div class="section-head">
+        <span>MEDIA SOURCES</span>
+      </div>
+      <div class="row">
+        <select id="showcase-select">
+          <option value="">-- Choose Demo Stream --</option>
+          <option value="https://vjs.zencdn.net/v/oceans.mp4">4K IMAX Oceans (MP4)</option>
+          <option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Big Buck Bunny (HLS)</option>
+        </select>
+        <button id="load-stream-btn" type="button" class="btn-lime">Load</button>
+      </div>
+      <div class="row">
+        <input id="custom-url-input" type="url" placeholder="MP4, .m3u8 HLS, or YouTube URL…" />
+        <button id="play-url-btn" type="button" class="btn-ghost">Go</button>
+      </div>
+      <div class="row">
+        <input id="local-file-input" type="file" accept="video/*" class="hidden" />
+        <button id="local-file-btn" type="button" class="btn-ghost flex-1">Local Video</button>
+        <button id="open-ott-btn" type="button" class="btn-lime flex-1">Indian OTT & Cast</button>
+      </div>
+      <p id="media-status" class="status-line">Ready — select a demo stream or local file</p>
+    </section>
+
+    <section class="dock-section chat-section">
+      <div class="section-head">
+        <span>ROOM CHAT</span>
+        <span id="player-count" class="mono-dim">1 in room</span>
+      </div>
+      <div id="chat-log" class="chat-log"></div>
+      <form id="chat-form" class="row">
+        <input id="chat-input" type="text" placeholder="Message auditorium…" maxlength="300" />
+        <button type="submit" class="btn-cyan">Send</button>
+      </form>
+    </section>
   </aside>
+
+  <!-- Indian OTT Hub & Tab Cast Modal -->
+  <div id="ott-modal" class="modal-backdrop hidden">
+    <div class="ott-card">
+      <div class="section-head">
+        <span class="eyebrow">INDIAN OTT HUB & LIVE CAST</span>
+        <button id="close-ott-btn" type="button" class="btn-ghost">Close</button>
+      </div>
+      <p class="subtitle">Open your OTT platform in another tab, then click Cast Browser Tab to project it onto the curved 24m IMAX screen.</p>
+      <div id="ott-grid" class="ott-grid"></div>
+      <button id="cast-tab-btn" type="button" class="btn-lime">Start Live Browser Tab Cast (WebRTC)</button>
+    </div>
+  </div>
 
   <!-- Nexus Central Auth & Room Entry Modal -->
   <section id="join-screen" class="modal-backdrop">
     <div class="join-card">
-      <p class="eyebrow">RUST + BEVY WEBGPU</p>
+      <p class="eyebrow">RUST + BEVY WEBGPU · IMAX V2.1</p>
       <h1>THREATER</h1>
-      <p class="subtitle">Solid manifold 3D IMAX auditorium with 120 Hz physics, uncapped WebGPU rendering, and Nexus Central Auth.</p>
+      <p class="subtitle">Watertight multi-tier IMAX auditorium with sloped walkways, interactive double doors, zero-copy GPU video, and Nexus Central Auth.</p>
 
       <label class="field-label">
         Auditorium Room
@@ -59,17 +151,17 @@
       <div id="nexus-auth-box" class="nexus-auth-box">
         <input id="nexus-identifier" type="text" placeholder="Nexus email or username" autocomplete="username" />
         <input id="nexus-password" type="password" placeholder="Password (or leave blank for OTP)" autocomplete="current-password" />
-        <input id="nexus-otp-code" type="text" placeholder="6-digit OTP code" maxlength="6" class="hidden-media" />
-        <div class="auth-actions">
-          <button id="nexus-signin-btn" type="button" class="btn-nexus">Sign in with Nexus</button>
-          <button id="nexus-otp-btn" type="button" class="btn-secondary">Send OTP</button>
+        <input id="nexus-otp-code" type="text" placeholder="6-digit OTP code" maxlength="6" class="hidden" />
+        <div class="row">
+          <button id="nexus-signin-btn" type="button" class="btn-lime flex-1">Sign in with Nexus</button>
+          <button id="nexus-otp-btn" type="button" class="btn-ghost">Send OTP</button>
         </div>
-        <p id="auth-status" class="auth-status"></p>
+        <p id="auth-status" class="status-line"></p>
       </div>
 
-      <button id="enter-multiplayer-btn" type="button" class="btn-primary hidden">Enter IMAX Auditorium</button>
-      <button id="enter-solo-btn" type="button" class="btn-secondary">Enter Solo Mode (Instant)</button>
-      <p id="wasm-progress" class="wasm-progress"></p>
+      <button id="enter-multiplayer-btn" type="button" class="btn-cyan hidden">Enter IMAX Auditorium</button>
+      <button id="enter-solo-btn" type="button" class="btn-ghost">Enter Solo Mode (Instant)</button>
+      <p id="wasm-progress" class="status-line"></p>
     </div>
   </section>
 

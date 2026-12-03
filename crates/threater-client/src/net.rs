@@ -1,7 +1,9 @@
 use bevy::prelude::*;
 use ewebsock::{WsEvent, WsMessage, WsReceiver, WsSender};
+use serde::Serialize;
 use std::collections::HashMap;
-use threater_protocol::{ClientMessage, Player, ServerMessage};
+use threater_protocol::{ClientMessage, Player, ServerMessage, VideoPlaybackState};
+use wasm_bindgen::JsCast;
 
 use crate::player::LocalPlayer;
 
@@ -12,7 +14,23 @@ pub struct NetSession {
     pub sender: Option<WsSender>,
     pub receiver: Option<WsReceiver>,
     pub last_sent: f64,
-    pub players: HashMap<String, Entity>,
+    pub players: HashMap<String, (Entity, Player)>,
+    pub chat_log: Vec<ChatEntry>,
+    pub last_video: Option<VideoPlaybackState>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct ChatEntry {
+    pub username: String,
+    pub text: String,
+}
+
+#[derive(Serialize)]
+struct RemoteDot {
+    username: String,
+    x: f32,
+    z: f32,
+    color: String,
 }
 
 #[derive(Component)]
@@ -66,7 +84,7 @@ fn spawn_or_update_avatar(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-    players_map: &mut HashMap<String, Entity>,
+    players_map: &mut HashMap<String, (Entity, Player)>,
     my_id: Option<&str>,
     p: &Player,
 ) {
@@ -74,8 +92,9 @@ fn spawn_or_update_avatar(
         return;
     }
     let pos = Vec3::new(p.x, p.y - 0.85, p.z);
-    if let Some(&entity) = players_map.get(&p.id) {
-        commands.entity(entity).insert(RemoteAvatar {
+    if let Some((entity, cached)) = players_map.get_mut(&p.id) {
+        *cached = p.clone();
+        commands.entity(*entity).insert(RemoteAvatar {
             target_pos: pos,
             target_yaw: p.rotation_y,
         });
@@ -96,7 +115,7 @@ fn spawn_or_update_avatar(
                 Transform::from_translation(pos),
             ))
             .id();
-        players_map.insert(p.id.clone(), entity);
+        players_map.insert(p.id.clone(), (entity, p.clone()));
     }
 }
 
@@ -108,6 +127,36 @@ pub fn poll_network(
     mut materials: ResMut<Assets<StandardMaterial>>,
     player_query: Query<(&LocalPlayer, &Transform)>,
 ) {
+    // Handle outbound HUD net commands (chat & video sync) even if solo check applies
+    for cmd in crate::drain_net_commands() {
+        if let Some(chat_text) = cmd.strip_prefix("chat:") {
+            if let Some(tx) = session.sender.as_mut() {
+                if let Ok(json) = serde_json::to_string(&ClientMessage::ChatMessage {
+                    text: chat_text.to_owned(),
+                }) {
+                    tx.send(WsMessage::Text(json));
+                }
+            }
+        } else if let Some(payload) = cmd.strip_prefix("sync_video:") {
+            if let Ok(sync) = serde_json::from_str::<serde_json::Value>(payload) {
+                if let Some(tx) = session.sender.as_mut() {
+                    let msg = ClientMessage::SyncVideo {
+                        video_url: sync.get("url").and_then(|v| v.as_str()).map(str::to_owned),
+                        current_time: sync.get("time").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        is_playing: sync
+                            .get("playing")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(true),
+                        _timestamp: 0,
+                    };
+                    if let Ok(json) = serde_json::to_string(&msg) {
+                        tx.send(WsMessage::Text(json));
+                    }
+                }
+            }
+        }
+    }
+
     if session.solo_mode {
         return;
     }
@@ -119,6 +168,7 @@ pub fn poll_network(
         }
     }
 
+    let mut dirty_dom = false;
     let room_id = session.room_id.clone();
     for ev in events {
         match ev {
@@ -137,7 +187,7 @@ pub fn poll_network(
                         ServerMessage::Joined { player_id, .. } => {
                             session.my_player_id = Some(player_id);
                         }
-                        ServerMessage::RoomState { players, .. } => {
+                        ServerMessage::RoomState { players, video } => {
                             let my_id = session.my_player_id.clone();
                             for p in players {
                                 spawn_or_update_avatar(
@@ -149,6 +199,8 @@ pub fn poll_network(
                                     &p,
                                 );
                             }
+                            session.last_video = Some(video);
+                            dirty_dom = true;
                         }
                         ServerMessage::PlayerJoined { player }
                         | ServerMessage::PlayerMoved { player } => {
@@ -161,17 +213,61 @@ pub fn poll_network(
                                 my_id.as_deref(),
                                 &player,
                             );
+                            dirty_dom = true;
                         }
                         ServerMessage::PlayerLeft { player_id } => {
-                            if let Some(entity) = session.players.remove(&player_id) {
+                            if let Some((entity, _)) = session.players.remove(&player_id) {
                                 commands.entity(entity).despawn_recursive();
                             }
+                            dirty_dom = true;
+                        }
+                        ServerMessage::ChatMessage { username, text, .. } => {
+                            session.chat_log.push(ChatEntry { username, text });
+                            if session.chat_log.len() > 40 {
+                                session.chat_log.remove(0);
+                            }
+                            dirty_dom = true;
+                        }
+                        ServerMessage::VideoState { video } => {
+                            session.last_video = Some(video);
+                            dirty_dom = true;
                         }
                         _ => {}
                     }
                 }
             }
             _ => {}
+        }
+    }
+
+    if dirty_dom {
+        if let Some(el) = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id("threater-telemetry"))
+            .and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let dots: Vec<RemoteDot> = session
+                .players
+                .values()
+                .map(|(_, p)| RemoteDot {
+                    username: p.username.clone(),
+                    x: p.x,
+                    z: p.z,
+                    color: p.avatar_color.clone(),
+                })
+                .collect();
+            let ds = el.dataset();
+            if let Ok(p_json) = serde_json::to_string(&dots) {
+                let _ = ds.set("players", &p_json);
+            }
+            if let Ok(c_json) = serde_json::to_string(&session.chat_log) {
+                let _ = ds.set("chat", &c_json);
+            }
+            if let Some(v) = session.last_video.take() {
+                if let Ok(v_json) = serde_json::to_string(&v) {
+                    let _ = ds.set("syncVideo", &v_json);
+                }
+            }
         }
     }
 
@@ -182,7 +278,7 @@ pub fn poll_network(
             if let Some(tx) = session.sender.as_mut() {
                 if let Ok(json) = serde_json::to_string(&ClientMessage::PlayerMove {
                     x: tf.translation.x,
-                    y: tf.translation.y + 0.65,
+                    y: tf.translation.y + 0.68,
                     z: tf.translation.z,
                     rotation_y: local.yaw,
                     is_seated: local.seated_on.is_some(),
