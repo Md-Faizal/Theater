@@ -9,7 +9,7 @@ interface AccountProfile {
 }
 
 interface WasmApi {
-  default: () => Promise<unknown>;
+  default: (input?: string | { module_or_path: string }) => Promise<unknown>;
   start_threater: (roomId: string, username: string, soloMode: boolean) => void;
   dispatch_threater_command: (cmd: string) => void;
 }
@@ -466,8 +466,10 @@ let activeProfile: AccountProfile | null = null;
       wasmProgress.textContent = "Loading Rust Bevy WebGPU engine…";
 
       try {
-        const mod = (await import(/* @vite-ignore */ apiUrl("/wasm/threater_client.js"))) as WasmApi;
-        await mod.default();
+        const buildTag = (import.meta as { env?: Record<string, string> }).env?.VITE_BUILD_ID || "latest";
+        const bust = `?v=${encodeURIComponent(buildTag)}`;
+        const mod = (await import(/* @vite-ignore */ apiUrl(`/wasm/threater_client.js${bust}`))) as WasmApi;
+        await mod.default({ module_or_path: apiUrl(`/wasm/threater_client_bg.wasm${bust}`) });
         wasmApi = mod;
 
         joinScreen.classList.add("hidden");

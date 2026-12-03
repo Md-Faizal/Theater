@@ -41,6 +41,7 @@ jobs:
       - name: 📦 Install & Build Web Shell
         env:
           BASE_URL: /fun/
+          VITE_BUILD_ID: ${{ github.sha }}
         run: |
           npm --prefix web install
           npm --prefix web run build
