@@ -68,6 +68,10 @@ pub fn sync_video_dimensions(
                 height: vh,
                 depth_or_array_layers: 1,
             });
+            img.texture_descriptor.usage =
+                bevy::render::render_resource::TextureUsages::TEXTURE_BINDING
+                    | bevy::render::render_resource::TextureUsages::COPY_DST
+                    | bevy::render::render_resource::TextureUsages::RENDER_ATTACHMENT;
         }
     }
 }
@@ -104,14 +108,18 @@ fn copy_video_frame_to_gpu(
         return;
     }
 
-    let seq = video.dataset().get("frameSeq").unwrap_or_default();
-    if seq.is_empty() || seq == state.last_frame_seq {
+    let vw = video.video_width();
+    let vh = video.video_height();
+    if vw == 0 || vh == 0 {
+        return;
+    }
+    // Wait one frame if GpuImage is still recreating after a video resolution change
+    if gpu_image.size.x != vw || gpu_image.size.y != vh {
         return;
     }
 
-    let vw = video.video_width().min(gpu_image.size.x);
-    let vh = video.video_height().min(gpu_image.size.y);
-    if vw == 0 || vh == 0 {
+    let seq = video.dataset().get("frameSeq").unwrap_or_default();
+    if seq.is_empty() || seq == state.last_frame_seq {
         return;
     }
 

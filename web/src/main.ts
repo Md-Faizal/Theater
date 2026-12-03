@@ -82,395 +82,395 @@ const chatInput = document.getElementById("chat-input") as HTMLInputElement;
 const playerCount = document.getElementById("player-count") as HTMLElement;
 
 let activeProfile: AccountProfile | null = null;
-let wasmApi: WasmApi | null = null;
-let seeking = false;
-let lastRenderedChat = "";
-let lastSyncVideoJson = "";
+  let wasmApi: WasmApi | null = null;
+  let seeking = false;
+  let lastRenderedChat = "";
+  let lastSyncVideoJson = "";
 
-const minimap = new TheaterMinimap(minimapCanvas);
+  const minimap = new TheaterMinimap(minimapCanvas);
 
-function formatTime(sec: number): string {
-  if (!Number.isFinite(sec) || sec <= 0) return "00:00";
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
+  function formatTime(sec: number): string {
+    if (!Number.isFinite(sec) || sec <= 0) return "00:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
 
-const mediaBridge = new MediaBridge(
-  cinemaVideo,
-  apiPrefix,
-  (msg) => {
-    mediaStatus.textContent = msg;
-  },
-  (cur, dur, paused) => {
-    btnPlayPause.textContent = paused ? "Play" : "Pause";
-    videoTime.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
-    if (!seeking && Number.isFinite(dur) && dur > 0) {
-      seekSlider.max = String(dur);
-      seekSlider.value = String(cur);
+  const mediaBridge = new MediaBridge(
+    cinemaVideo,
+    apiPrefix,
+    (msg) => {
+      mediaStatus.textContent = msg;
+    },
+    (cur, dur, paused) => {
+      btnPlayPause.textContent = paused ? "Play" : "Pause";
+      videoTime.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+      if (!seeking && Number.isFinite(dur) && dur > 0) {
+        seekSlider.max = String(dur);
+        seekSlider.value = String(cur);
+      }
+    },
+  );
+
+  function sendCmd(cmd: string) {
+    wasmApi?.dispatch_threater_command(cmd);
+  }
+
+  function broadcastVideoState() {
+    const st = mediaBridge.getState();
+    if (st.url) {
+      sendCmd(`sync_video:${JSON.stringify(st)}`);
     }
-  },
-);
-
-function sendCmd(cmd: string) {
-  wasmApi?.dispatch_threater_command(cmd);
-}
-
-function broadcastVideoState() {
-  const st = mediaBridge.getState();
-  if (st.url) {
-    sendCmd(`sync_video:${JSON.stringify(st)}`);
   }
-}
 
-function focusCanvas() {
-  if (document.activeElement instanceof HTMLElement) {
-    document.activeElement.blur();
+  function focusCanvas() {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    canvas.focus();
   }
-  canvas.focus();
-}
 
-// Synchronous DOM Pointer Lock on direct canvas click (works across Chrome/Edge/Firefox)
-canvas.addEventListener("pointerdown", () => {
-  focusCanvas();
-  if (document.pointerLockElement !== canvas && joinScreen.classList.contains("hidden")) {
-    canvas.requestPointerLock?.();
-  }
-});
+  // Synchronous DOM Pointer Lock on direct canvas click (works across Chrome/Edge/Firefox)
+  canvas.addEventListener("pointerdown", () => {
+    focusCanvas();
+    if (document.pointerLockElement !== canvas && joinScreen.classList.contains("hidden")) {
+      canvas.requestPointerLock?.();
+    }
+  });
 
-// Drag-and-drop video file directly onto viewport
-window.addEventListener("dragover", (e) => e.preventDefault());
-window.addEventListener("drop", (e) => {
-  e.preventDefault();
-  const file = e.dataTransfer?.files?.[0];
-  if (file) mediaBridge.loadLocalFile(file);
-});
-
-// Top bar actions
-btnLights.addEventListener("click", () => {
-  sendCmd("toggle_lights");
-  focusCanvas();
-});
-btnPacing.addEventListener("click", () => {
-  sendCmd("toggle_pacing");
-  focusCanvas();
-});
-selectScale.addEventListener("change", () => {
-  sendCmd(`set_scale:${selectScale.value}`);
-  focusCanvas();
-});
-btnFly.addEventListener("click", () => {
-  sendCmd("toggle_fly");
-  focusCanvas();
-});
-btnRespawn.addEventListener("click", () => {
-  sendCmd("respawn");
-  focusCanvas();
-});
-btnToggleDock.addEventListener("click", () => {
-  cinemaDock.classList.toggle("hidden");
-  btnToggleDock.classList.toggle("active", !cinemaDock.classList.contains("hidden"));
-  focusCanvas();
-});
-btnExpandMap.addEventListener("click", () => {
-  minimap.toggleExpand();
-  focusCanvas();
-});
-minimapCanvas.addEventListener("click", () => {
-  minimap.toggleExpand();
-  focusCanvas();
-});
-
-// Keyboard shortcuts for HUD Drawer [Tab] and Minimap [M]
-window.addEventListener("keydown", (e) => {
-  const tag = (document.activeElement?.tagName || "").toUpperCase();
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-  if (e.code === "Tab") {
+  // Drag-and-drop video file directly onto viewport
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => {
     e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (file) mediaBridge.loadLocalFile(file);
+  });
+
+  // Top bar actions
+  btnLights.addEventListener("click", () => {
+    sendCmd("toggle_lights");
+    focusCanvas();
+  });
+  btnPacing.addEventListener("click", () => {
+    sendCmd("toggle_pacing");
+    focusCanvas();
+  });
+  selectScale.addEventListener("change", () => {
+    sendCmd(`set_scale:${selectScale.value}`);
+    focusCanvas();
+  });
+  btnFly.addEventListener("click", () => {
+    sendCmd("toggle_fly");
+    focusCanvas();
+  });
+  btnRespawn.addEventListener("click", () => {
+    sendCmd("respawn");
+    focusCanvas();
+  });
+  btnToggleDock.addEventListener("click", () => {
     cinemaDock.classList.toggle("hidden");
     btnToggleDock.classList.toggle("active", !cinemaDock.classList.contains("hidden"));
-  } else if (e.code === "KeyM") {
+    focusCanvas();
+  });
+  btnExpandMap.addEventListener("click", () => {
     minimap.toggleExpand();
-  }
-});
+    focusCanvas();
+  });
+  minimapCanvas.addEventListener("click", () => {
+    minimap.toggleExpand();
+    focusCanvas();
+  });
 
-// Media Controls
-btnPlayPause.addEventListener("click", () => {
-  mediaBridge.togglePlay();
-  broadcastVideoState();
-  focusCanvas();
-});
-btnSkipBack.addEventListener("click", () => {
-  mediaBridge.skip(-10);
-  broadcastVideoState();
-  focusCanvas();
-});
-btnSkipFwd.addEventListener("click", () => {
-  mediaBridge.skip(10);
-  broadcastVideoState();
-  focusCanvas();
-});
-btnMute.addEventListener("click", () => {
-  const muted = mediaBridge.toggleMute();
-  btnMute.textContent = muted ? "Unmute" : "Mute";
-  focusCanvas();
-});
-selectSpeed.addEventListener("change", () => {
-  mediaBridge.setSpeed(Number(selectSpeed.value));
-  focusCanvas();
-});
-seekSlider.addEventListener("pointerdown", () => {
-  seeking = true;
-});
-seekSlider.addEventListener("change", () => {
-  seeking = false;
-  mediaBridge.seekTo(Number(seekSlider.value));
-  broadcastVideoState();
-  focusCanvas();
-});
-volumeSlider.addEventListener("input", () => {
-  mediaBridge.setVolume(Number(volumeSlider.value));
-});
-sensSlider.addEventListener("input", () => {
-  sendCmd(`set_sensitivity:${sensSlider.value}`);
-});
-
-loadStreamBtn.addEventListener("click", () => {
-  if (showcaseSelect.value) {
-    void mediaBridge.loadUrl(showcaseSelect.value).then(broadcastVideoState);
-  }
-  focusCanvas();
-});
-playUrlBtn.addEventListener("click", () => {
-  if (customUrlInput.value.trim()) {
-    void mediaBridge.loadUrl(customUrlInput.value.trim()).then(broadcastVideoState);
-  }
-  focusCanvas();
-});
-localFileBtn.addEventListener("click", () => localFileInput.click());
-localFileInput.addEventListener("change", () => {
-  const file = localFileInput.files?.[0];
-  if (file) mediaBridge.loadLocalFile(file);
-  focusCanvas();
-});
-
-// OTT Modal
-for (const p of INDIAN_OTT_PLATFORMS) {
-  const a = document.createElement("a");
-  a.href = p.url;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.className = "ott-tile";
-  a.innerHTML = `<strong>${p.name}</strong><span>${p.tag}</span>`;
-  ottGrid.appendChild(a);
-}
-openOttBtn.addEventListener("click", () => ottModal.classList.remove("hidden"));
-closeOttBtn.addEventListener("click", () => {
-  ottModal.classList.add("hidden");
-  focusCanvas();
-});
-castTabBtn.addEventListener("click", () => {
-  ottModal.classList.add("hidden");
-  void mediaBridge.startTabCast();
-  focusCanvas();
-});
-
-// Room Chat
-chatForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const txt = chatInput.value.trim();
-  if (txt) {
-    sendCmd(`chat:${txt}`);
-    chatInput.value = "";
-  }
-  focusCanvas();
-});
-
-// Live 60Hz Telemetry & Minimap Render Loop
-function startTelemetryLoop() {
-  const update = () => {
-    const ds = telemetryEl.dataset;
-    const x = Number(ds.x || -30);
-    const z = Number(ds.z || 0);
-    const yaw = Number(ds.yaw || -1.57);
-
-    fpsBadge.textContent = `${ds.fps || "--"} FPS · ${ds.ms || "--"} ms`;
-    zoneBadge.textContent = ds.zone || "Grand Lobby";
-    btnLights.textContent = ds.lights === "dim" ? "Lights: Dim" : "Lights: On";
-    btnPacing.textContent = ds.pacing === "uncapped" ? "Uncapped" : "Sync";
-    btnFly.classList.toggle("active", ds.fly === "1");
-    lookHint.classList.toggle("hidden", ds.locked === "1");
-
-    if (ds.prompt) {
-      contextPrompt.textContent = ds.prompt;
-      contextPrompt.classList.remove("hidden");
-    } else {
-      contextPrompt.classList.add("hidden");
+  // Keyboard shortcuts for HUD Drawer [Tab] and Minimap [M]
+  window.addEventListener("keydown", (e) => {
+    const tag = (document.activeElement?.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.code === "Tab") {
+      e.preventDefault();
+      cinemaDock.classList.toggle("hidden");
+      btnToggleDock.classList.toggle("active", !cinemaDock.classList.contains("hidden"));
+    } else if (e.code === "KeyM") {
+      minimap.toggleExpand();
     }
+  });
 
-    let remotes: RemotePlayerDot[] = [];
-    if (ds.players) {
-      try {
-        remotes = JSON.parse(ds.players) as RemotePlayerDot[];
-      } catch {
-        remotes = [];
+  // Media Controls
+  btnPlayPause.addEventListener("click", () => {
+    mediaBridge.togglePlay();
+    broadcastVideoState();
+    focusCanvas();
+  });
+  btnSkipBack.addEventListener("click", () => {
+    mediaBridge.skip(-10);
+    broadcastVideoState();
+    focusCanvas();
+  });
+  btnSkipFwd.addEventListener("click", () => {
+    mediaBridge.skip(10);
+    broadcastVideoState();
+    focusCanvas();
+  });
+  btnMute.addEventListener("click", () => {
+    const muted = mediaBridge.toggleMute();
+    btnMute.textContent = muted ? "Unmute" : "Mute";
+    focusCanvas();
+  });
+  selectSpeed.addEventListener("change", () => {
+    mediaBridge.setSpeed(Number(selectSpeed.value));
+    focusCanvas();
+  });
+  seekSlider.addEventListener("pointerdown", () => {
+    seeking = true;
+  });
+  seekSlider.addEventListener("change", () => {
+    seeking = false;
+    mediaBridge.seekTo(Number(seekSlider.value));
+    broadcastVideoState();
+    focusCanvas();
+  });
+  volumeSlider.addEventListener("input", () => {
+    mediaBridge.setVolume(Number(volumeSlider.value));
+  });
+  sensSlider.addEventListener("input", () => {
+    sendCmd(`set_sensitivity:${sensSlider.value}`);
+  });
+
+  loadStreamBtn.addEventListener("click", () => {
+    if (showcaseSelect.value) {
+      void mediaBridge.loadUrl(showcaseSelect.value).then(broadcastVideoState);
+    }
+    focusCanvas();
+  });
+  playUrlBtn.addEventListener("click", () => {
+    if (customUrlInput.value.trim()) {
+      void mediaBridge.loadUrl(customUrlInput.value.trim()).then(broadcastVideoState);
+    }
+    focusCanvas();
+  });
+  localFileBtn.addEventListener("click", () => localFileInput.click());
+  localFileInput.addEventListener("change", () => {
+    const file = localFileInput.files?.[0];
+    if (file) mediaBridge.loadLocalFile(file);
+    focusCanvas();
+  });
+
+    // OTT Modal
+    for (const p of INDIAN_OTT_PLATFORMS) {
+      const a = document.createElement("a");
+      a.href = p.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.className = "ott-tile";
+      a.innerHTML = `<strong>${p.name}</strong><span>${p.tag}</span>`;
+      ottGrid.appendChild(a);
+    }
+    openOttBtn.addEventListener("click", () => ottModal.classList.remove("hidden"));
+    closeOttBtn.addEventListener("click", () => {
+      ottModal.classList.add("hidden");
+      focusCanvas();
+    });
+    castTabBtn.addEventListener("click", () => {
+      ottModal.classList.add("hidden");
+      void mediaBridge.startTabCast();
+      focusCanvas();
+    });
+
+    // Room Chat
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const txt = chatInput.value.trim();
+      if (txt) {
+        sendCmd(`chat:${txt}`);
+        chatInput.value = "";
       }
-    }
-    playerCount.textContent = `${remotes.length + 1} in room`;
-    minimap.draw(x, z, yaw, remotes);
+      focusCanvas();
+    });
 
-    if (ds.chat && ds.chat !== lastRenderedChat) {
-      lastRenderedChat = ds.chat;
-      try {
-        const msgs = JSON.parse(ds.chat) as { username: string; text: string }[];
-        chatLog.innerHTML = msgs
-          .map((m) => `<div><strong style="color:#00e5ff">${m.username}:</strong> ${m.text}</div>`)
-          .join("");
-        chatLog.scrollTop = chatLog.scrollHeight;
-      } catch {
-        // ignore
-      }
+    // Live 60Hz Telemetry & Minimap Render Loop
+    function startTelemetryLoop() {
+      const update = () => {
+        const ds = telemetryEl.dataset;
+        const x = Number(ds.x || -14);
+        const z = Number(ds.z || 0);
+        const yaw = Number(ds.yaw || -1.57);
+
+        fpsBadge.textContent = `${ds.fps || "--"} FPS · ${ds.ms || "--"} ms`;
+        zoneBadge.textContent = ds.zone || "Red Carpet Avenue";
+        btnLights.textContent = ds.lights === "dim" ? "Lights: Dim" : "Lights: On";
+        btnPacing.textContent = ds.pacing === "uncapped" ? "Uncapped" : "Sync";
+        btnFly.classList.toggle("active", ds.fly === "1");
+        lookHint.classList.toggle("hidden", ds.locked === "1");
+
+        if (ds.prompt) {
+          contextPrompt.textContent = ds.prompt;
+          contextPrompt.classList.remove("hidden");
+        } else {
+          contextPrompt.classList.add("hidden");
+        }
+
+        let remotes: RemotePlayerDot[] = [];
+        if (ds.players) {
+          try {
+            remotes = JSON.parse(ds.players) as RemotePlayerDot[];
+          } catch {
+            remotes = [];
+          }
+        }
+        playerCount.textContent = `${remotes.length + 1} in room`;
+        minimap.draw(x, z, yaw, remotes);
+
+        if (ds.chat && ds.chat !== lastRenderedChat) {
+          lastRenderedChat = ds.chat;
+          try {
+            const msgs = JSON.parse(ds.chat) as { username: string; text: string }[];
+            chatLog.innerHTML = msgs
+              .map((m) => `<div><strong style="color:#00e5ff">${m.username}:</strong> ${m.text}</div>`)
+              .join("");
+            chatLog.scrollTop = chatLog.scrollHeight;
+          } catch {
+            // ignore
+          }
+        }
+
+        if (ds.syncVideo && ds.syncVideo !== lastSyncVideoJson) {
+          lastSyncVideoJson = ds.syncVideo;
+          try {
+            const sv = JSON.parse(ds.syncVideo) as {
+              video_url?: string;
+              current_time?: number;
+              is_playing?: boolean;
+            };
+            if (sv.video_url && sv.video_url !== mediaBridge.getState().url) {
+              void mediaBridge.loadUrl(sv.video_url);
+            }
+          } catch {
+            // ignore
+          }
+        }
+
+        requestAnimationFrame(update);
+      };
+      requestAnimationFrame(update);
     }
 
-    if (ds.syncVideo && ds.syncVideo !== lastSyncVideoJson) {
-      lastSyncVideoJson = ds.syncVideo;
+    // Nexus Central Auth Bootstrap & Login
+    function showAuthenticated(profile: AccountProfile) {
+      activeProfile = profile;
+      nexusAuthBox.classList.add("hidden");
+      nexusUserPill.classList.remove("hidden");
+      nexusUserPill.textContent = `Nexus ID: ${profile.display_name}${profile.username ? ` (@${profile.username})` : ""}`;
+      enterMultiplayerBtn.classList.remove("hidden");
+    }
+
+    async function exchangeNexusToken(token: string): Promise<AccountProfile | null> {
+      const res = await fetch(apiUrl("/api/account/nexus-login"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ token }),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as AccountProfile;
+      return "user_id" in data ? data : null;
+    }
+
+    async function bootstrapAuth() {
       try {
-        const sv = JSON.parse(ds.syncVideo) as {
-          video_url?: string;
-          current_time?: number;
-          is_playing?: boolean;
-        };
-        if (sv.video_url && sv.video_url !== mediaBridge.getState().url) {
-          void mediaBridge.loadUrl(sv.video_url);
+        const res = await fetch(apiUrl("/api/account/bootstrap"), { credentials: "same-origin" });
+        if (res.ok) {
+          showAuthenticated((await res.json()) as AccountProfile);
+          return;
+        }
+        const storedToken = localStorage.getItem("nexus_auth_token");
+        if (storedToken) {
+          const profile = await exchangeNexusToken(storedToken);
+          if (profile) showAuthenticated(profile);
         }
       } catch {
-        // ignore
+        authStatus.textContent = "Server offline — Solo Mode available.";
       }
     }
 
-    requestAnimationFrame(update);
-  };
-  requestAnimationFrame(update);
-}
+    nexusOtpBtn.addEventListener("click", async () => {
+      const email = nexusIdentifier.value.trim();
+      if (!email.includes("@")) {
+        authStatus.textContent = "Enter your Nexus email address first.";
+        return;
+      }
+      authStatus.textContent = "Sending 6-digit OTP…";
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, allow_create: true }),
+      });
+      if (res.ok) {
+        nexusOtpCode.classList.remove("hidden");
+        nexusOtpCode.focus();
+        authStatus.textContent = "OTP sent. Enter code above and click Sign in.";
+      } else {
+        authStatus.textContent = "Failed to send OTP.";
+      }
+    });
 
-// Nexus Central Auth Bootstrap & Login
-function showAuthenticated(profile: AccountProfile) {
-  activeProfile = profile;
-  nexusAuthBox.classList.add("hidden");
-  nexusUserPill.classList.remove("hidden");
-  nexusUserPill.textContent = `Nexus ID: ${profile.display_name}${profile.username ? ` (@${profile.username})` : ""}`;
-  enterMultiplayerBtn.classList.remove("hidden");
-}
+    nexusSigninBtn.addEventListener("click", async () => {
+      const identifier = nexusIdentifier.value.trim();
+      const password = nexusPassword.value;
+      const otp = nexusOtpCode.value.trim();
+      if (!identifier) {
+        authStatus.textContent = "Enter your Nexus email or username.";
+        return;
+      }
+      authStatus.textContent = "Authenticating with Nexus Central Auth…";
+      const useOtp = !nexusOtpCode.classList.contains("hidden") && otp.length > 0;
+      const res = await fetch(useOtp ? "/api/auth/otp/verify" : "/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          useOtp
+            ? { email: identifier, code: otp, device_name: "Threater WebGPU" }
+            : { identifier, password, device_name: "Threater WebGPU" },
+        ),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token) {
+        authStatus.textContent = data.error || "Sign-in failed.";
+        return;
+      }
+      localStorage.setItem("nexus_auth_token", data.token);
+      const profile = await exchangeNexusToken(data.token);
+      if (profile) {
+        showAuthenticated(profile);
+      } else {
+        authStatus.textContent = "Could not create Threater session.";
+      }
+    });
 
-async function exchangeNexusToken(token: string): Promise<AccountProfile | null> {
-  const res = await fetch(apiUrl("/api/account/nexus-login"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ token }),
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as AccountProfile;
-  return "user_id" in data ? data : null;
-}
+    async function launchEngine(soloMode: boolean) {
+      const roomId = roomInput.value.trim() || "imax-auditorium";
+      const username = activeProfile?.display_name || "Guest";
+      hudRoomName.textContent = roomId;
+      wasmProgress.textContent = "Loading Rust Bevy WebGPU engine…";
 
-async function bootstrapAuth() {
-  try {
-    const res = await fetch(apiUrl("/api/account/bootstrap"), { credentials: "same-origin" });
-    if (res.ok) {
-      showAuthenticated((await res.json()) as AccountProfile);
-      return;
+      try {
+        const mod = (await import(/* @vite-ignore */ apiUrl("/wasm/threater_client.js"))) as WasmApi;
+        await mod.default();
+        wasmApi = mod;
+
+        joinScreen.classList.add("hidden");
+        topBar.classList.remove("hidden");
+        crosshairWrap.classList.remove("hidden");
+        minimapCard.classList.remove("hidden");
+        cinemaDock.classList.remove("hidden");
+
+        startTelemetryLoop();
+        focusCanvas();
+        mod.start_threater(roomId, username, soloMode);
+      } catch (err) {
+        wasmProgress.textContent = `Engine launch failed: ${err instanceof Error ? err.message : String(err)}`;
+      }
     }
-    const storedToken = localStorage.getItem("nexus_auth_token");
-    if (storedToken) {
-      const profile = await exchangeNexusToken(storedToken);
-      if (profile) showAuthenticated(profile);
-    }
-  } catch {
-    authStatus.textContent = "Server offline — Solo Mode available.";
-  }
-}
 
-nexusOtpBtn.addEventListener("click", async () => {
-  const email = nexusIdentifier.value.trim();
-  if (!email.includes("@")) {
-    authStatus.textContent = "Enter your Nexus email address first.";
-    return;
-  }
-  authStatus.textContent = "Sending 6-digit OTP…";
-  const res = await fetch("/api/auth/otp/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, allow_create: true }),
-  });
-  if (res.ok) {
-    nexusOtpCode.classList.remove("hidden");
-    nexusOtpCode.focus();
-    authStatus.textContent = "OTP sent. Enter code above and click Sign in.";
-  } else {
-    authStatus.textContent = "Failed to send OTP.";
-  }
-});
+    enterMultiplayerBtn.addEventListener("click", () => void launchEngine(false));
+    enterSoloBtn.addEventListener("click", () => void launchEngine(true));
 
-nexusSigninBtn.addEventListener("click", async () => {
-  const identifier = nexusIdentifier.value.trim();
-  const password = nexusPassword.value;
-  const otp = nexusOtpCode.value.trim();
-  if (!identifier) {
-    authStatus.textContent = "Enter your Nexus email or username.";
-    return;
-  }
-  authStatus.textContent = "Authenticating with Nexus Central Auth…";
-  const useOtp = !nexusOtpCode.classList.contains("hidden") && otp.length > 0;
-  const res = await fetch(useOtp ? "/api/auth/otp/verify" : "/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(
-      useOtp
-        ? { email: identifier, code: otp, device_name: "Threater WebGPU" }
-        : { identifier, password, device_name: "Threater WebGPU" },
-    ),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.token) {
-    authStatus.textContent = data.error || "Sign-in failed.";
-    return;
-  }
-  localStorage.setItem("nexus_auth_token", data.token);
-  const profile = await exchangeNexusToken(data.token);
-  if (profile) {
-    showAuthenticated(profile);
-  } else {
-    authStatus.textContent = "Could not create Threater session.";
-  }
-});
-
-async function launchEngine(soloMode: boolean) {
-  const roomId = roomInput.value.trim() || "imax-auditorium";
-  const username = activeProfile?.display_name || "Guest";
-  hudRoomName.textContent = roomId;
-  wasmProgress.textContent = "Loading Rust Bevy WebGPU engine…";
-
-  try {
-    const mod = (await import(/* @vite-ignore */ apiUrl("/wasm/threater_client.js"))) as WasmApi;
-    await mod.default();
-    wasmApi = mod;
-
-    joinScreen.classList.add("hidden");
-    topBar.classList.remove("hidden");
-    crosshairWrap.classList.remove("hidden");
-    minimapCard.classList.remove("hidden");
-    cinemaDock.classList.remove("hidden");
-
-    startTelemetryLoop();
-    focusCanvas();
-    mod.start_threater(roomId, username, soloMode);
-  } catch (err) {
-    wasmProgress.textContent = `Engine launch failed: ${err instanceof Error ? err.message : String(err)}`;
-  }
-}
-
-enterMultiplayerBtn.addEventListener("click", () => void launchEngine(false));
-enterSoloBtn.addEventListener("click", () => void launchEngine(true));
-
-void bootstrapAuth();
+    void bootstrapAuth();

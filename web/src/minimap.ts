@@ -5,10 +5,10 @@ export interface RemotePlayerDot {
   color: string;
 }
 
-const WORLD_MIN_X = -37;
-const WORLD_MAX_X = 29;
-const WORLD_MIN_Z = -16.5;
-const WORLD_MAX_Z = 16.5;
+const WORLD_MIN_X = -35.5;
+const WORLD_MAX_X = 29.5;
+const WORLD_MIN_Z = -19.0;
+const WORLD_MAX_Z = 19.0;
 
 export class TheaterMinimap {
   private readonly ctx: CanvasRenderingContext2D | null;
@@ -55,8 +55,8 @@ export class TheaterMinimap {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    const targetW = this.expanded ? 380 : 230;
-    const targetH = this.expanded ? 190 : 115;
+    const targetW = this.expanded ? 390 : 240;
+    const targetH = this.expanded ? 228 : 140;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (this.canvas.width !== targetW * dpr || this.canvas.height !== targetH * dpr) {
       this.canvas.width = targetW * dpr;
@@ -71,67 +71,98 @@ export class TheaterMinimap {
     const h = targetH;
 
     // Background
-    ctx.fillStyle = "#080c15";
+    ctx.fillStyle = "#080b13";
     ctx.fillRect(0, 0, w, h);
 
-    // 1. Grand Lobby & Red Carpet
-    this.rect(ctx, -36, -15, -14, 15, w, h, "#131b2b", "#29354d");
-    this.rect(ctx, -34.5, -1.7, -17.5, 1.7, w, h, "rgba(185,28,45,0.55)");
-    this.rect(ctx, -19.8, -12, -16.5, 12, w, h, "rgba(185,28,45,0.45)");
-    // Box Office, VIP Lounge, Concessions
-    this.rect(ctx, -34.3, -11.2, -30.1, -9.8, w, h, "#3a2c1e", "#c99b42");
-    this.rect(ctx, -27.1, -13.3, -21.9, -11.9, w, h, "#5b1525");
-    this.rect(ctx, -30.0, 11.1, -23.0, 12.5, w, h, "#3a2c1e", "#c99b42");
+    // 1. Grand Cine-Mall Atrium (-34 .. +2.2, Z: -18 .. +18)
+    this.rect(ctx, -34.0, -18.0, 2.2, 18.0, w, h, "#131926", "#2c3750");
 
-    // 2. Auditorium Shell
-    this.rect(ctx, -14, -15, 27.6, 15, w, h, "#0d121d", "#29354d");
-
-    // Ground Orchestra Walkways (outer lanes) & Front Orchestra Floor
-    this.rect(ctx, -13.6, -14.8, 9.0, -12.1, w, h, "#182438");
-    this.rect(ctx, -13.6, 12.1, 9.0, 14.8, w, h, "#182438");
-    this.rect(ctx, 8.8, -14.8, 24.5, 14.8, w, h, "#141d2e");
-
-    // Sloped Vomitory Ramps (North & South)
-    this.rect(ctx, -11.0, -12.0, -0.5, -9.7, w, h, "rgba(245,158,11,0.22)", "#d97706");
-    this.rect(ctx, -11.0, 9.7, -0.5, 12.0, w, h, "rgba(245,158,11,0.22)", "#d97706");
-
-    // 7 Stadium Tiers & Mid Cross-Aisle
-    for (let t = 0; t < 7; t++) {
-      const tx = 7.6 - t * 2.4;
-      const fill = t === 3 ? "rgba(185,28,45,0.4)" : "rgba(71,85,105,0.32)";
-      this.rect(ctx, tx - 1.15, -9.4, tx + 1.15, 9.4, w, h, fill, "rgba(148,163,184,0.18)");
-    }
-
-    // Two Stepped Auditorium Aisles
-    this.rect(ctx, -8.4, -5.5, 8.8, -3.5, w, h, "rgba(185,28,45,0.5)");
-    this.rect(ctx, -8.4, 3.5, 8.8, 5.5, w, h, "rgba(185,28,45,0.5)");
-
-    // Double Entry Doors (Cyan markers) & Side Exit Doors (Green markers)
-    this.rect(ctx, -14.3, -12.7, -13.7, -9.3, w, h, "#00e5ff");
-    this.rect(ctx, -14.3, 9.3, -13.7, 12.7, w, h, "#00e5ff");
-    this.rect(ctx, 16.5, -15.3, 18.5, -14.7, w, h, "#22c55e");
-    this.rect(ctx, 16.5, 14.7, 18.5, 15.3, w, h, "#22c55e");
-
-    // Curved IMAX Screen (East wall)
-    const [sx, syTop] = this.toPx(25.4, -12.0, w, h);
-    const [, syBot] = this.toPx(25.4, 12.0, w, h);
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 3;
+    // Atrium Fountain
+    const [fx, fy] = this.toPx(-24.0, 0.0, w, h);
+    ctx.fillStyle = "rgba(0, 180, 216, 0.25)";
+    ctx.strokeStyle = "#00b4d8";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(sx, syTop);
-    ctx.quadraticCurveTo(sx + 5, (syTop + syBot) * 0.5, sx, syBot);
+    ctx.arc(fx, fy, this.expanded ? 14 : 9, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
 
-    // Labels when expanded
+    // Concessions (North +Z), Pixel Arcade & VIP Lounge (South -Z)
+    this.rect(ctx, -20.0, 12.8, -12.0, 15.0, w, h, "#3a2a19", "#d4af37");
+    this.rect(ctx, -20.8, -17.0, -14.2, -15.4, w, h, "#34142d", "#ff007f");
+    this.rect(ctx, -11.5, -16.0, -6.5, -12.4, w, h, "#4d1222");
+
+    // Grand Red Carpet Avenue -> IMAX Center Double Doors
+    this.rect(ctx, -18.5, -1.9, 2.2, 1.9, w, h, "rgba(170, 18, 40, 0.65)", "#d4af37");
+
+    // 2. Screen 1 IMAX Auditorium Shell (+2.2 .. +28.2, Z: -13.5 .. +13.5)
+    this.rect(ctx, 2.2, -13.5, 28.2, 13.5, w, h, "#0b0f19", "#2c3750");
+
+    // Rear Arrival Concourse (X: 2.2 .. 4.75) & Front Orchestra (X: 22.7 .. 27.7)
+    this.rect(ctx, 2.2, -13.2, 4.75, 13.2, w, h, "#151d30");
+    this.rect(ctx, 22.7, -13.2, 27.7, 13.2, w, h, "#151d30");
+
+    // 10 Concentric Curved Stadium Tiers (sampled along circular arcs)
+    const focalX = 48.0;
+    for (let r = 0; r < 10; r++) {
+      const rowX = 21.4 - (r / 9) * (21.4 - 5.2);
+      const radius = focalX - rowX;
+      ctx.strokeStyle = r === 9 ? "rgba(0, 180, 255, 0.45)" : "rgba(100, 130, 180, 0.35)";
+      ctx.lineWidth = this.expanded ? 4 : 2.5;
+      for (const side of [-1, 1]) {
+        const minA = Math.asin((0.95 * side) / radius);
+        const maxA = Math.asin((13.0 * side) / radius);
+        const sA = Math.min(minA, maxA);
+        const eA = Math.max(minA, maxA);
+        ctx.beginPath();
+        for (let i = 0; i <= 10; i++) {
+          const a = sA + (i / 10) * (eA - sA);
+          const wx = focalX - radius * Math.cos(a);
+          const wz = radius * Math.sin(a);
+          const [px0, py0] = this.toPx(wx, wz, w, h);
+          if (i === 0) ctx.moveTo(px0, py0);
+          else ctx.lineTo(px0, py0);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // Grand Center Aisle Staircase
+    this.rect(ctx, 4.75, -0.9, 22.7, 0.9, w, h, "rgba(0, 162, 255, 0.25)");
+
+    // Center Double Doors (Cyan) & Side Exit Doors (Green)
+    this.rect(ctx, 1.9, -1.6, 2.5, 1.6, w, h, "#00e5ff");
+    this.rect(ctx, 23.6, -13.7, 25.4, -13.3, w, h, "#22c55e");
+    this.rect(ctx, 23.6, 13.3, 25.4, 13.7, w, h, "#22c55e");
+
+    // Majestic Curved IMAX Screen (R = 45.8, circle center X = -18.3)
+    const screenR = 45.8;
+    const screenCx = -18.3;
+    const halfA = Math.asin(12.0 / screenR);
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 16; i++) {
+      const th = -halfA + (i / 16) * (2 * halfA);
+      const wx = screenCx + screenR * Math.cos(th);
+      const wz = screenR * Math.sin(th);
+      const [sx, sy] = this.toPx(wx, wz, w, h);
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+
     if (this.expanded) {
-      ctx.fillStyle = "rgba(226,232,240,0.72)";
+      ctx.fillStyle = "rgba(226,232,240,0.75)";
       ctx.font = "600 9px Inter, sans-serif";
-      const [lx, ly] = this.toPx(-28, -1, w, h);
-      ctx.fillText("LOBBY", lx, ly);
-      const [rx, ry] = this.toPx(-8, -11, w, h);
-      ctx.fillText("RAMP", rx, ry + 3);
-      const [ox, oy] = this.toPx(15, 0, w, h);
-      ctx.fillText("ORCHESTRA", ox, oy);
+      const [lx, ly] = this.toPx(-26.5, -5.5, w, h);
+      ctx.fillText("FOUNTAIN", lx, ly);
+      const [cx, cy] = this.toPx(-18.5, 16.5, w, h);
+      ctx.fillText("POPCORN & CO", cx, cy);
+      const [ax, ay] = this.toPx(-20.0, -14.2, w, h);
+      ctx.fillText("ARCADE", ax, ay);
+      const [ix, iy] = this.toPx(11.0, -10.5, w, h);
+      ctx.fillText("IMAX STADIUM (280 SEATS)", ix, iy);
     }
 
     // Remote Players
@@ -148,9 +179,8 @@ export class TheaterMinimap {
       }
     }
 
-    // Local Player FOV Cone & Position
+    // Local Player FOV Cone & Dot
     const [mx, my] = this.toPx(px, pz, w, h);
-    // In Bevy: forward = (-sin(yaw), -cos(yaw)) in (X, Z)
     const dirX = -Math.sin(yaw);
     const dirZ = -Math.cos(yaw);
     const angle = Math.atan2(dirZ, dirX);

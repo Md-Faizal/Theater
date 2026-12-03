@@ -79,7 +79,7 @@ pub fn spawn_local_player(mut commands: Commands) {
                 seat_pos: None,
                 fly_mode: false,
             },
-            Transform::from_xyz(-30.0, 1.0, 0.0),
+            Transform::from_xyz(-14.0, 1.0, 0.0),
             RigidBody::KinematicPositionBased,
             Collider::capsule_y(0.50, 0.34),
             KinematicCharacterController {
@@ -356,7 +356,7 @@ pub fn handle_interactions_and_shortcuts(
             player.seated_on = Some(seat.id.clone());
             player.seat_label = Some(seat.row_label.clone());
             player.seat_pos = Some(seat.world_pos);
-            player.yaw = -std::f32::consts::FRAC_PI_2;
+            player.yaw = seat.seat_yaw;
             player.pitch = 0.09;
             if let Ok(mut cam_tf) = camera_query.get_single_mut() {
                 cam_tf.rotation = Quat::from_euler(EulerRot::YXZ, player.yaw, player.pitch, 0.0);
@@ -366,30 +366,28 @@ pub fn handle_interactions_and_shortcuts(
 }
 
 pub fn determine_zone_name(pos: Vec3) -> &'static str {
-    if pos.x < -14.0 {
-        if pos.z < -7.5 && pos.x < -28.0 {
-            "Box Office & Tickets"
-        } else if pos.z < -8.0 {
+    if pos.x < 2.2 {
+        if pos.x < -19.5 && pos.z.abs() < 6.0 {
+            "Atrium Fountain Plaza"
+        } else if pos.z > 9.0 {
+            "Popcorn & Co. Concessions"
+        } else if pos.z < -9.0 && pos.x < -13.0 {
+            "Pixel Palace Arcade"
+        } else if pos.z < -9.0 {
             "VIP Lounge"
-        } else if pos.z > 8.5 {
-            "Concession Bar"
+        } else if pos.z.abs() < 2.5 {
+            "Red Carpet Avenue"
         } else {
-            "Grand Lobby"
+            "Grand Cine-Mall Atrium"
         }
-    } else if pos.x < -9.5 && pos.z.abs() > 8.5 {
-        "Entry Vestibule"
-    } else if pos.z.abs() > 12.1 {
-        "Ground Orchestra Walkway"
-    } else if pos.z.abs() > 9.5 && pos.x < -0.5 {
-        "Sloped Vomitory Ramp"
-    } else if (-1.0..=1.8).contains(&pos.x) {
-        "Mid Cross-Aisle"
-    } else if pos.x > 8.8 {
+    } else if pos.x < 4.75 {
+        "IMAX Rear Concourse"
+    } else if pos.x > 22.5 {
         "Front Orchestra & IMAX Stage"
-    } else if (pos.z.abs() - 4.5).abs() < 1.2 {
-        "Auditorium Stepped Aisle"
+    } else if pos.z.abs() < 1.3 {
+        "Grand Center Aisle"
     } else {
-        "IMAX Stadium Seating"
+        "IMAX Curved Stadium"
     }
 }
 
@@ -443,7 +441,7 @@ pub fn sync_dom_bridge(
                 player.vertical_velocity = 0.0;
                 player.yaw = -std::f32::consts::FRAC_PI_2;
                 player.pitch = 0.0;
-                tf.translation = Vec3::new(-30.0, 1.0, 0.0);
+                tf.translation = Vec3::new(-14.0, 1.0, 0.0);
                 if let Ok(mut cam_tf) = camera_q.get_single_mut() {
                     cam_tf.rotation =
                         Quat::from_euler(EulerRot::YXZ, player.yaw, player.pitch, 0.0);

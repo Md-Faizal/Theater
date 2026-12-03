@@ -78,57 +78,57 @@ export class MediaBridge {
   }
 
   async loadUrl(rawUrl: string) {
-    let url = rawUrl.trim();
-    if (!url) return;
+      let url = rawUrl.trim();
+      if (!url) return;
 
-    this.stopCast();
-    if (this.hls) {
-      this.hls.destroy();
-      this.hls = null;
-    }
+      this.stopCast();
+      if (this.hls) {
+        this.hls.destroy();
+        this.hls = null;
+      }
 
-    if (/youtube\.com|youtu\.be/i.test(url)) {
-      this.onStatus("Resolving YouTube stream via backend…");
-      try {
-        const res = await fetch(`${this.apiPrefix}/api/media/resolve?url=${encodeURIComponent(url)}`);
-        const data = await res.json();
-        if (res.ok && data.stream_url) {
-          url = data.stream_url;
-        } else {
-          this.onStatus(data.error || "Could not extract YouTube stream — use Tab Cast");
+      if (/youtube\.com|youtu\.be/i.test(url)) {
+        this.onStatus("Resolving YouTube stream via backend…");
+        try {
+          const res = await fetch(`${this.apiPrefix}/api/media/resolve?url=${encodeURIComponent(url)}`);
+          const data = await res.json();
+          if (res.ok && data.stream_url) {
+            url = data.stream_url;
+          } else {
+            this.onStatus(data.error || "Could not extract YouTube stream — use Tab Cast");
+            return;
+          }
+        } catch {
+          this.onStatus("YouTube resolver unavailable — use Tab Cast");
           return;
         }
-      } catch {
-        this.onStatus("YouTube resolver unavailable — use Tab Cast");
-        return;
       }
-    }
 
-    this.currentUrl = url;
-    if (url.startsWith("blob:")) {
-      this.video.removeAttribute("crossorigin");
-    } else {
-      this.video.crossOrigin = "anonymous";
-    }
+      this.currentUrl = url;
+      if (url.startsWith("blob:")) {
+        this.video.removeAttribute("crossorigin");
+      } else {
+        this.video.crossOrigin = "anonymous";
+      }
 
-    if (url.includes(".m3u8") && Hls.isSupported()) {
-      this.hls = new Hls({ enableWorker: true });
-      this.hls.loadSource(url);
-      this.hls.attachMedia(this.video);
-      this.hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        void this.playSafe();
-      });
-      this.hls.on(Hls.Events.ERROR, (_ev, data) => {
-        if (data.fatal) {
-          this.onStatus(`HLS error (${data.details}) — try another reel or Tab Cast`);
-        }
-      });
-    } else {
-      this.video.src = url;
-      await this.playSafe();
+      if (url.includes(".m3u8") && Hls.isSupported()) {
+        this.hls = new Hls({ enableWorker: true });
+        this.hls.loadSource(url);
+        this.hls.attachMedia(this.video);
+        this.hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          void this.playSafe();
+        });
+        this.hls.on(Hls.Events.ERROR, (_ev, data) => {
+          if (data.fatal) {
+            this.onStatus(`HLS error (${data.details}) — try another reel or Tab Cast`);
+          }
+        });
+      } else {
+        this.video.src = url;
+        await this.playSafe();
+      }
+      this.onStatus(`Playing: ${url.slice(0, 52)}`);
     }
-    this.onStatus(`Playing: ${url.slice(0, 52)}`);
-  }
 
   private async playSafe() {
     try {
@@ -136,7 +136,7 @@ export class MediaBridge {
     } catch {
       // Browser autoplay policy fallback: unmute after click or start muted
       this.video.muted = true;
-      await this.video.play().catch(() => {});
+      await this.video.play().catch(() => { });
       this.onStatus("Playing muted (click Unmute for audio)");
     }
   }
