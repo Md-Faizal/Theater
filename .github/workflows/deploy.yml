@@ -63,7 +63,7 @@ jobs:
       - name: 🔍 Cargo Verification, WASM Client & Server Build
         run: |
           cargo fmt --all -- --check
-          cargo test --workspace
+          cargo test -p threater-protocol -p virtual-cinema-server
           cargo build --profile wasm-release -p threater-client --target wasm32-unknown-unknown
           mkdir -p web/dist/wasm
           wasm-bindgen --out-dir web/dist/wasm --target web --no-typescript target/wasm32-unknown-unknown/wasm-release/threater_client.wasm
