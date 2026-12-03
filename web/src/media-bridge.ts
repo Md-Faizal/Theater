@@ -103,6 +103,34 @@ export class MediaBridge {
     if (this.ytIframe) this.ytIframe.src = "about:blank";
   }
 
+  private extractYoutubeId(rawUrl: string): string | null {
+    try {
+      const parsed = new URL(rawUrl);
+      const host = parsed.hostname.toLowerCase();
+      if (host.includes("youtu.be")) {
+        const id = parsed.pathname.replace(/^\/+/, "").split("/")[0];
+        return id || null;
+      }
+      const v = parsed.searchParams.get("v");
+      if (v) return v;
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      if (parts.length >= 2 && ["shorts", "embed", "live"].includes(parts[0])) {
+        return parts[1];
+      }
+    } catch {
+      // ignore invalid URL
+    }
+    return null;
+  }
+
+  private showYoutubeOverlay(rawUrl: string): boolean {
+    const videoId = this.extractYoutubeId(rawUrl);
+    if (!videoId || !this.ytOverlay || !this.ytIframe) return false;
+    this.ytIframe.src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
+    this.ytOverlay.classList.remove("hidden");
+    return true;
+  }
+
   async loadUrl(rawUrl: string) {
     let url = rawUrl.trim();
     if (!url) return;
@@ -125,11 +153,21 @@ export class MediaBridge {
           url = `${this.apiPrefix}${data.proxy_url}`;
           this.onStatus(`Playing YouTube in 3D on curved IMAX screen: ${data.title || "Stream"}`);
         } else {
-          this.onStatus(data.error || "YouTube blocked direct extraction — click Cast Tab to play on the 3D screen");
+          const opened = this.showYoutubeOverlay(url);
+          this.onStatus(
+            opened
+              ? "YouTube direct stream blocked — playing in Theater Overlay (or use Cast Tab for 3D screen)"
+              : data.error || "YouTube blocked direct extraction — click Cast Tab to play on the 3D screen",
+          );
           return;
         }
       } catch {
-        this.onStatus("YouTube resolver unavailable — click Cast Tab to play on the 3D screen");
+        const opened = this.showYoutubeOverlay(url);
+        this.onStatus(
+          opened
+            ? "YouTube resolver unavailable — playing in Theater Overlay (or use Cast Tab for 3D screen)"
+            : "YouTube resolver unavailable — click Cast Tab to play on the 3D screen",
+        );
         return;
       }
     }

@@ -140,7 +140,7 @@ let activeProfile: AccountProfile | null = null;
   canvas.addEventListener("pointerdown", () => {
     focusCanvas();
     if (document.pointerLockElement !== canvas && joinScreen.classList.contains("hidden")) {
-      canvas.requestPointerLock?.();
+      Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
     }
   });
 

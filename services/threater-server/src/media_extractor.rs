@@ -172,19 +172,20 @@ async fn resolve_via_yt_dlp(raw_url: &str) -> Result<ResolvedMedia, String> {
     let command_future = Command::new(&binary_path)
         .arg("--dump-json")
         .arg("--extractor-args")
-        .arg("youtube:player_client=android_vr,ios,tv_embedded,web")
+        .arg("youtube:player_client=android_vr,ios,tv_embedded,mweb,web")
         .arg("--socket-timeout")
-        .arg("6")
+        .arg("8")
+        .arg("--no-check-certificates")
         .arg("-f")
-        .arg("18/best[ext=mp4]/best")
+        .arg("18/best[ext=mp4][vcodec!=none][acodec!=none]/best[ext=mp4]/best")
         .arg("--no-playlist")
         .arg("--no-warnings")
         .arg(raw_url)
         .output();
 
-    let output = tokio::time::timeout(std::time::Duration::from_secs(12), command_future)
+    let output = tokio::time::timeout(std::time::Duration::from_secs(18), command_future)
         .await
-        .map_err(|_| "yt-dlp command timed out after 12s".to_string())?
+        .map_err(|_| "yt-dlp command timed out after 18s".to_string())?
         .map_err(|e| format!("Failed to spawn yt-dlp ({:?}): {e}", binary_path))?;
 
     if !output.status.success() {
@@ -198,6 +199,26 @@ async fn resolve_via_yt_dlp(raw_url: &str) -> Result<ResolvedMedia, String> {
 
     let direct_url = val["url"]
         .as_str()
+        .or_else(|| {
+            val["requested_formats"]
+                .as_array()
+                .and_then(|arr| arr.first())
+                .and_then(|f| f["url"].as_str())
+        })
+        .or_else(|| {
+            val["formats"].as_array().and_then(|arr| {
+                arr.iter().rev().find_map(|f| {
+                    let ext = f["ext"].as_str().unwrap_or("");
+                    let vcodec = f["vcodec"].as_str().unwrap_or("none");
+                    let acodec = f["acodec"].as_str().unwrap_or("none");
+                    if ext == "mp4" && vcodec != "none" && acodec != "none" {
+                        f["url"].as_str()
+                    } else {
+                        None
+                    }
+                })
+            })
+        })
         .ok_or_else(|| "No direct stream URL in yt-dlp output".to_string())?;
 
     let title = val["title"].as_str().unwrap_or("Cinema Video").to_string();
@@ -222,6 +243,8 @@ async fn resolve_via_invidious(client: &Client, video_id: &str) -> Result<Resolv
         "https://inv.nadeko.net",
         "https://invidious.nerdvpn.de",
         "https://yewtu.be",
+        "https://invidious.privacyredirect.com",
+        "https://iv.datura.network",
     ];
 
     for base in instances {
@@ -279,6 +302,8 @@ async fn resolve_via_piped(client: &Client, video_id: &str) -> Result<ResolvedMe
     let instances = [
         "https://pipedapi.kavin.rocks",
         "https://pipedapi.adminforge.de",
+        "https://pipedapi.r4fo.com",
+        "https://api.piped.private.coffee",
     ];
 
     for base in instances {
@@ -419,6 +444,12 @@ fn extract_youtube_id(url: &str) -> Option<String> {
     for (k, v) in parsed.query_pairs() {
         if k == "v" {
             return Some(v.into_owned());
+        }
+    }
+    let mut segs = parsed.path_segments()?;
+    if let (Some(kind), Some(id)) = (segs.next(), segs.next()) {
+        if matches!(kind, "shorts" | "embed" | "live") && !id.is_empty() {
+            return Some(id.to_string());
         }
     }
     None

@@ -106,7 +106,13 @@ fn upload_via_canvas_fallback(
             let Ok(canvas) = el.dyn_into::<web_sys::HtmlCanvasElement>() else {
                 return;
             };
-            let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
+            let opts = js_sys::Object::new();
+            let _ = js_sys::Reflect::set(
+                &opts,
+                &wasm_bindgen::JsValue::from_str("willReadFrequently"),
+                &wasm_bindgen::JsValue::TRUE,
+            );
+            let Ok(Some(ctx_obj)) = canvas.get_context_with_context_options("2d", &opts) else {
                 return;
             };
             let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() else {
